@@ -4,7 +4,13 @@
 
 - `delete plugins` now offers to `apt purge` the owning plugin package
   (resolved through `/usr/lib/terminal9-plugins/` ownership) so a deleted
-  plugin no longer shows as still installed to apt.
+  plugin no longer shows as still installed to apt. It also lists orphaned
+  plugin packages whose loader was already removed (purge-only rows), removes
+  plugin data from both `~/.config/terminal9/plugin-data/` and
+  `${XDG_DATA_HOME:-~/.local/share}/terminal9/`, and understands two new
+  cleanup-manifest kinds: `glob` (patterns inside the plugin dir, e.g.
+  versioned sidecars) and `homefile` (one file relative to `$HOME`, e.g.
+  `.putty/sessions/localdemo`).
 - The plugin framework file is watched alongside the plugins directory:
   upgrades to `plugin`, `delete`, `reload`, and the watcher itself reach
   already-open panes automatically (and via `reload plugins`), without

@@ -89,7 +89,11 @@ data org.example.myplugin
 ```
 
 - `file`/`dir` name direct children of the plugin directory
-- `data` names a direct child of `terminal9/plugin-data`
+- `glob` matches files in the plugin directory (e.g. versioned sidecars)
+- `data` names a direct child of `terminal9/plugin-data` and of
+  `${XDG_DATA_HOME:-~/.local/share}/terminal9`
+- `homefile` names one file relative to `$HOME` for seeds outside both roots
+  (e.g. `.putty/sessions/localdemo`); directories are refused
 - Paths, `.`, `..` are rejected; declare only resources the plugin owns
 
 `delete plugins` shows registered paths (including saved data) before

@@ -157,13 +157,20 @@ sidecar `<launcher>.bash.manifest`. The format is line-based:
 terminal9-plugin-cleanup-v1
 file <leaf>          # file relative to the plugin dir, e.g. clientweb-2.2-native.so
 dir  <leaf>          # directory relative to the plugin dir
+glob <pattern>       # glob match within the plugin dir, e.g. clientweb-*-native.so
 data <plugin_id>     # removes ~/.config/terminal9/plugin-data/<plugin_id>
+                     # and ${XDG_DATA_HOME:-~/.local/share}/terminal9/<plugin_id>
+homefile <path>      # file relative to $HOME for out-of-root seeds,
+                     # e.g. .putty/sessions/localdemo (files only, never dirs)
 ```
 
 Rules enforced at deletion time: the first line must be the
 `terminal9-plugin-cleanup-v1` header; each entry has exactly one kind and one
-value; leaf names must be safe (no traversal); symlinked manifests and unsafe
-plugin directories are refused. Unknown kinds abort the deletion.
+value; leaf names, glob metacharacter-free components and homefile paths must
+be safe (no traversal; `homefile` may not escape `$HOME` through symlinked
+ancestors); symlinked manifests and unsafe plugin directories are refused.
+Unknown kinds abort the deletion, so manifests using newer kinds fail closed
+on older Terminal9 releases rather than deleting partially.
 
 ## Reference implementation and test harness
 
