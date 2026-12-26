@@ -307,6 +307,10 @@ def vm_payload(start):
     return b"V" + struct.pack("<Q", start)
 
 
+def reattach_payload(pane):
+    return b"A" + pane.replace("-", "_").encode("ascii")
+
+
 def run():
     try:
         os.fstat(3)  # read end of the GUI-owned lease
@@ -369,6 +373,15 @@ def run():
         finally:
             os._exit(0)
     sock.close()
+    # cgroup panes also get a reattach watcher: it outlives the broker and
+    # re-registers this pane's gate after a broker restart (a package
+    # reinstall restarts the service), so the pane never sits with its
+    # outbound traffic blackholed by a dead approval queue.
+    if not (isolated or vm_mode) and not os.fork():
+        try:
+            reattach_watch(pane)
+        finally:
+            os._exit(0)
     # A graphical Kodachi VM also starts an independently protected host
     # shell. Both broker connections follow the same GUI-owned pane lease.
     if vm_gui and read_sandbox_conf(os.environ.get("TERMINAL9_VM_DIR")).get("guest") == "kodachi":
@@ -436,6 +449,82 @@ def run():
     os.environ["TERMINAL9_MODE_SOCK"] = reply["mode"]
     log(f"exec pane shell pane={pane} argv={args!r}")
     os.execv(args[0], args)
+
+
+def reattach_watch(pane):
+    """Re-register this pane's network gate after a broker restart.
+
+    A broker restart (e.g. reinstalling terminal9) kills the pane's approval
+    queue and monitor but not its shell; the nft 'bypass' verdict keeps
+    outbound traffic flowing unfiltered meanwhile. This watcher — a member
+    of the pane cgroup, which is what authorizes the reattach — retries the
+    handshake until the broker accepts it, then respawns the approval
+    monitor and waits for the pane or that monitor to die.
+    """
+    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM):
+        signal.signal(sig, signal.SIG_IGN)
+    pane_pid = os.getppid()
+    delay = 3
+    while os.path.isdir(f"/proc/{pane_pid}"):
+        time.sleep(delay)
+        mon = None
+        w = None
+        try:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+            s.settimeout(5)
+            s.connect("/run/terminal9-network/control")
+            r, w = os.pipe()
+            s.sendmsg([reattach_payload(pane)],
+                      [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
+                        array.array("i", [r]))])
+            reply = json.loads(s.recv(512) or b"{}")
+            if reply.get("pane") != pane:
+                # Any reply means the broker is alive; a pane that was
+                # already gated does not need frequent probes.
+                delay = 30
+                s.close()
+                os.close(r)
+                os.close(w)
+                w = None
+                continue
+            delay = 30
+            os.close(r)
+            mon = os.fork()
+            if not mon:
+                try:
+                    monitor(s, pane)
+                finally:
+                    os._exit(0)
+            s.close()
+            # Supervise: pane death reaps the monitor and releases the
+            # lease; monitor death means the broker is gone again — release
+            # the lease and loop back to reattach.
+            while os.path.isdir(f"/proc/{pane_pid}"):
+                done, _ = os.waitpid(mon, os.WNOHANG)
+                if done:
+                    break
+                time.sleep(2)
+            if os.path.isdir(f"/proc/{pane_pid}"):
+                # Monitor died = broker went away again; reattach promptly.
+                delay = 3
+                os.close(w)
+                w = None
+                continue
+            try:
+                os.kill(mon, signal.SIGTERM)
+            except OSError:
+                pass
+            break
+        except (OSError, ValueError):
+            continue
+        finally:
+            if w is not None:
+                os.close(w)
+            if mon:
+                try:
+                    os.waitpid(mon, os.WNOHANG)
+                except OSError:
+                    pass
 
 
 def read_sandbox_conf(workspace):

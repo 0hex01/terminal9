@@ -72,6 +72,7 @@ def main():
     assert launch.cgroup_payload(42, ram_mode=False) == b"L" + struct.pack("<Q", 42)
     assert launch.cgroup_payload(42, ram_mode=True) == b"R" + struct.pack("<Q", 42)
     assert launch.vm_payload(42) == b"V" + struct.pack("<Q", 42)
+    assert launch.reattach_payload("pane-00000001") == b"Apane_00000001"
     assert Gate(Mock()).enabled
     ram_gate = Gate(Mock(), enabled=False)
     assert not ram_gate.enabled

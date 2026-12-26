@@ -2,12 +2,30 @@
 
 ## 3.1
 
+- Blink `Loading`, `Opening`, `Saving`, and `Pausing` at the terminal cursor without adding text to scrollback.
+- Restore the original host shell and its history session after a VM or sandbox exits or a VM pauses.
+- Blink `Saving` during workspace saves and `Pausing` until the VM pauses or reports a failure.
+- Blink `Loading` during quiet intervals in VM startup and resume. Remove it when the prompt is ready.
+- Place Kodachi QEMU beside Terminal9 on X11 and disable the unused graphical serial login.
+- Add `vmpause` and `9vm-pause` as aliases for `9pause` on the host and in newly provisioned guests.
+- Reload deleted launchers on reinstall and let bundles opt into authenticated reinstallation when their launcher is unchanged. This repairs missing Kodachi VM files in an active pane.
+- Add the optional `9vm-kodachi` console and `9vm-kodachi gui` desktop through the existing ABI v1 agreement module and new pane requests `K` and `J`.
+- Keep a protected host prompt available during a Kodachi desktop session. Save, pause, resume and delete through the shared VM manager.
+- Create 24 GiB Kodachi persistence disks from an in-memory seed and verify LUKS encryption at launch and reopen. Encrypt paused RAM and device state with AES-GCM.
+- Accept `9vm gui` as an alias for `9vm-gui` and support guest reboots in Kodachi desktop mode.
 - Fix protected pane startup and sandbox status reporting on Kodachi.
 - Fix VM pause after renaming a running guest and deliver the desktop installer on the seed CD.
 - Close expired password dialogs and improve repository downloads with 9apt.
 
 ## 3.0
 
+- `terminal9 --version` prints the installed version without starting a window
+- The deb now vendors `pasta`, `genisoimage` + `libmagic`, and the
+  `netfilterqueue` Python module under `/usr/libexec/terminal9/vendor/`, so
+  installs work on systems without Debian repos (e.g. Kodachi) — the distro
+  packages moved from `Depends` to `Suggests` and are still preferred when
+  present
+- `9help` documents `9gui` with a usage example and `terminal9 --version`
 - User-definable keyboard shortcuts: Help → Keyboard Shortcuts lists the
   effective bindings; clicking one captures a new combo that overrides the
   default, Save persists to `~/.config/terminal9/shortcuts.conf`, and

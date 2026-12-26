@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2
+
+- Keep pane networking alive across a `terminal9-network` broker restart (for
+  example while `apt install --reinstall terminal9` runs inside a pane):
+  per-pane nft queues now carry the `bypass` verdict flag so outbound traffic
+  flows unfiltered while the broker is down instead of stalling forever, and
+  each cgroup pane spawns a reattach watcher that re-registers its gate with
+  the new broker over a new `A` handshake (verified by cgroup membership) and
+  respawns the approval monitor. Pane shells no longer need to be closed or
+  dropped out of their cgroup after a reinstall.
+
 ## 3.1
 
 - Blink `Loading`, `Opening`, `Saving`, and `Pausing` at the terminal cursor without adding text to scrollback.

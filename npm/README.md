@@ -23,7 +23,10 @@ native modules, helpers, and plugin-specific configuration data. Version
 contains a secret, and fixes history sync so every command from a multi-line
 paste is filtered and saved. Version 2.8.20 lets a plugin declare its pane's
 network posture — gate on/off or a private pane that leaves no broker log —
-via environment markers (see [`NETWORK.md`](NETWORK.md)).
+via environment markers (see [`NETWORK.md`](NETWORK.md)). Version 3.1 adds
+VM status blinking at the cursor, host-shell restore after a VM or sandbox
+exits, and the `9vm-kodachi` plugin: a Kodachi OS live guest as a serial
+console or GUI desktop with LUKS-encrypted saved workspaces.
 
 ## Install (Debian/Ubuntu amd64)
 
@@ -32,7 +35,7 @@ integration, and the privileged network broker, and declares its own
 dependencies:
 
 ```sh
-sudo apt install ./terminal9_3.1_amd64.deb
+sudo apt install ./terminal9-3.2.deb
 ```
 
 That single command installs everything and activates the network broker
@@ -132,14 +135,16 @@ grants.
 | `9history` | Browse encrypted and legacy history; mark entries with `d`, save changes with `s`, clear all with `c` then `y`, or quit with `q` |
 | `9sandbox` | Replace the pane with an offline bubblewrap sandbox; verify password first |
 | `9vm` | Replace the pane with a headless Debian VM using qcow2 and QEMU NAT; verify password first |
-| `9vm-gui` | Same VM, but QEMU opens a graphical display window for the guest console |
+| `9vm-gui` or `9vm gui` | Start a Debian desktop in QEMU and keep the serial console in the pane |
+| `9vm-kodachi` | Start the optional Kodachi plugin in the pane's serial console |
+| `9vm-kodachi gui` | Open Kodachi XFCE in QEMU and use a protected host shell in the pane |
 | `9ram` | Restart this Terminal9 window in a volatile RAM-backed session; verify password first |
 | `9save` | Open the name/overwrite dialog for the current sandbox or VM disk |
 | `9open` | Reopen saved sandbox/VM state; verify password before entering |
 | `9delete` | Delete saved sandbox state, or a VM disk when run inside a VM |
-| `9vmopen` | Open a saved VM disk from any pane; verify password first |
+| `9vmopen` | Open a saved VM disk from a regular or VM pane; verify password first |
 | `9vmdelete` | Permanently delete a saved VM disk |
-| `9vmpause` | Freeze encrypted RAM/device state and return to a regular pane; `9vmopen` resumes it (paused VMs show `(paused)`) |
+| `9vmpause` or `9pause` | Freeze encrypted RAM/device state and return to a regular pane; `9vmopen` resumes it (paused VMs show `(paused)`) |
 | `9sandbox-net on` | Request network in the sandbox via host-side sudo approval |
 | `9sandbox-net off` | Block sandbox traffic immediately |
 | `9sandbox-net status` | Report `off`, `pending`, or `on` |
@@ -185,7 +190,17 @@ a small `sysmon` monitor at `/work/sysmon`. Typing `exit` in the sandbox
 returns the pane to a regular shell; unsaved workspace contents are discarded.
 See [SANDBOX.md](SANDBOX.md).
 
-## Headless virtual machine
+## Virtual machines
+
+VM and sandbox sessions retain the original host shell and its history lock state. `Loading`, `Opening`, `Saving`, and `Pausing` blink at the terminal cursor while waiting.
+
+The distributed `terminal9-3.2.deb` contains package version `3.2`.
+For Kodachi, install the separate plugin and supply the official XFCE ISO.
+In desktop mode, type guest commands in QEMU. Use `9save` or `9pause` at
+the Terminal9 host prompt to keep the VM before leaving. See the
+[Kodachi setup and storage guide](VM.md#kodachi-xfce).
+
+### Debian 13
 
 `9sandbox` remains the offline bubblewrap sandbox. Use `9vm` for the separate
 Debian 13 virtual machine: its serial terminal occupies the pane, QEMU runs
@@ -201,7 +216,7 @@ in the background when missing; this does not block the window. The first
 Each VM workspace has its own copy-on-write disk.
 Unsaved disks are discarded when the pane closes; run `9save` inside the VM to
 keep one. Run `9open` from a VM to choose another saved VM, or `9vmopen` from
-any pane. Saved VM overlays are encrypted using a root-managed per-user key;
+a regular pane. Saved VM overlays are encrypted using a root-managed per-user key;
 legacy plaintext disks are retained as backups during conversion. `9vmpause`
 freezes a VM's RAM/device state and returns to a regular pane; `9vmopen`
 resumes it exactly where it left off, and paused VMs are marked `(paused)`
@@ -264,7 +279,7 @@ sudo apt install build-essential pkg-config libgtk-3-dev libvte-2.91-dev \
   qemu-system-x86 qemu-utils genisoimage ca-certificates
 make
 ./terminal9
-make package   # builds terminal9_3.1_amd64.deb
+make package   # builds terminal9-3.2.deb
 ```
 
 For source installs that need the network broker without the deb, run

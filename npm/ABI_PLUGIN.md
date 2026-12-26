@@ -67,6 +67,14 @@ Files load alphabetically. If two directories contain the same filename, the
 later directory's copy wins; different filenames all load. Plugins are not
 loaded inside the separate `9vm` guest.
 
+### Reinstalling a bundle in an active pane
+
+Starting with `3.1`, put `# terminal9-reload-on-install` on the
+first line of a Bash launcher to rerun its installer on every authenticated
+`plugin` install. This lets a bundle restore missing sidecars even when the
+launcher matches the installed copy. Make the installer safe to repeat.
+Recreating a deleted launcher also reloads it in the current pane.
+
 ### Step 4 (optional): cleanup manifest
 
 If your plugin installs sidecars — a `.so`, resource directories, saved data —
@@ -393,6 +401,34 @@ Key launcher details to copy:
   exporting `TERMINAL9_PANE_PRIVATE=1` when it answers `on`.
 - **Persist posture in the manifest era** — the markers ride the exec
   environ, so `export` them from the launcher, not the child.
+
+### Kodachi pane requests
+
+The `9vm-kodachi` Bash launcher installs the Python runner, native agreement
+module and agreement text together. The runner opens the ABI v1 module with
+`TERMINAL9_WINDOW_PLUGIN=9vm-kodachi` and passes the agreement path in
+`TERMINAL9_WINDOW_TARGET`. The module writes `9vm-kodachi:ready` and, on
+acceptance, `9vm-kodachi:agree` to stdout. These lines are specific to this
+plugin. Disagree or closing the window cancels launch.
+
+After authentication, consent and ISO selection, the runner connects to
+`TERMINAL9_PANE_SOCKET` using a Unix stream socket. It sends one ASCII byte
+and reads the host's text reply. The pane protocol is separate from the
+[native ABI](ABI.md).
+
+| Command | Byte | Terminal9 pane while QEMU runs |
+| --- | --- | --- |
+| `9vm` | `M` | Debian serial console |
+| `9vm-gui` or `9vm gui` | `G` | Debian serial console with separate desktop |
+| `9vm-kodachi` | `K` | Kodachi serial console |
+| `9vm-kodachi gui` | `J` | Protected host shell with separate Kodachi desktop |
+
+Terminal9 checks the pane mode and asks before replacing the shell. A startup
+reply precedes disk unlock and guest boot. An empty reply, `No change` or
+an unknown request triggers an upgrade message in the runner. For Kodachi,
+the host records `guest=kodachi` in `sandbox.conf`. On reopen, the VM helper
+loads the installed runner again. Keep the bundle and original ISO available.
+See [Kodachi setup](VM.md#kodachi-xfce).
 
 ## Safety model
 

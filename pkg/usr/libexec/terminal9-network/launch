@@ -307,6 +307,10 @@ def vm_payload(start):
     return b"V" + struct.pack("<Q", start)
 
 
+def reattach_payload(pane):
+    return b"A" + pane.replace("-", "_").encode("ascii")
+
+
 def run():
     try:
         os.fstat(3)  # read end of the GUI-owned lease
@@ -369,6 +373,15 @@ def run():
         finally:
             os._exit(0)
     sock.close()
+    # cgroup panes also get a reattach watcher: it outlives the broker and
+    # re-registers this pane's gate after a broker restart (a package
+    # reinstall restarts the service), so the pane never sits with its
+    # outbound traffic blackholed by a dead approval queue.
+    if not (isolated or vm_mode) and not os.fork():
+        try:
+            reattach_watch(pane)
+        finally:
+            os._exit(0)
     # A graphical Kodachi VM also starts an independently protected host
     # shell. Both broker connections follow the same GUI-owned pane lease.
     if vm_gui and read_sandbox_conf(os.environ.get("TERMINAL9_VM_DIR")).get("guest") == "kodachi":
@@ -436,6 +449,82 @@ def run():
     os.environ["TERMINAL9_MODE_SOCK"] = reply["mode"]
     log(f"exec pane shell pane={pane} argv={args!r}")
     os.execv(args[0], args)
+
+
+def reattach_watch(pane):
+    """Re-register this pane's network gate after a broker restart.
+
+    A broker restart (e.g. reinstalling terminal9) kills the pane's approval
+    queue and monitor but not its shell; the nft 'bypass' verdict keeps
+    outbound traffic flowing unfiltered meanwhile. This watcher — a member
+    of the pane cgroup, which is what authorizes the reattach — retries the
+    handshake until the broker accepts it, then respawns the approval
+    monitor and waits for the pane or that monitor to die.
+    """
+    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM):
+        signal.signal(sig, signal.SIG_IGN)
+    pane_pid = os.getppid()
+    delay = 3
+    while os.path.isdir(f"/proc/{pane_pid}"):
+        time.sleep(delay)
+        mon = None
+        w = None
+        try:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+            s.settimeout(5)
+            s.connect("/run/terminal9-network/control")
+            r, w = os.pipe()
+            s.sendmsg([reattach_payload(pane)],
+                      [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
+                        array.array("i", [r]))])
+            reply = json.loads(s.recv(512) or b"{}")
+            if reply.get("pane") != pane:
+                # Any reply means the broker is alive; a pane that was
+                # already gated does not need frequent probes.
+                delay = 30
+                s.close()
+                os.close(r)
+                os.close(w)
+                w = None
+                continue
+            delay = 30
+            os.close(r)
+            mon = os.fork()
+            if not mon:
+                try:
+                    monitor(s, pane)
+                finally:
+                    os._exit(0)
+            s.close()
+            # Supervise: pane death reaps the monitor and releases the
+            # lease; monitor death means the broker is gone again — release
+            # the lease and loop back to reattach.
+            while os.path.isdir(f"/proc/{pane_pid}"):
+                done, _ = os.waitpid(mon, os.WNOHANG)
+                if done:
+                    break
+                time.sleep(2)
+            if os.path.isdir(f"/proc/{pane_pid}"):
+                # Monitor died = broker went away again; reattach promptly.
+                delay = 3
+                os.close(w)
+                w = None
+                continue
+            try:
+                os.kill(mon, signal.SIGTERM)
+            except OSError:
+                pass
+            break
+        except (OSError, ValueError):
+            continue
+        finally:
+            if w is not None:
+                os.close(w)
+            if mon:
+                try:
+                    os.waitpid(mon, os.WNOHANG)
+                except OSError:
+                    pass
 
 
 def read_sandbox_conf(workspace):
@@ -516,6 +605,34 @@ def sandbox_command(mode, ui, workspace=None):
     args.extend(["--ro-bind-try", "/usr/bin/terminal9-networkctl",
                  "/commands/terminal9-networkctl"])
     args.extend(["--ro-bind-try", LIB+"/terminal9-block", "/commands/terminal9"])
+    # Plugin support: bind the user's persistent plugin directory read-only
+    # and use the Bash plugin loader as the pane's rcfile so installed
+    # plugins load at pane start. Read-only because installs and deletes are
+    # host-pane operations — the sandbox must not mutate the host's plugin
+    # configuration.
+    host_cfg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
+        os.path.expanduser("~"), ".config")
+    args.extend(["--ro-bind-try", os.path.join(host_cfg, "terminal9", "plugins"),
+                 "/work/.config/terminal9/plugins"])
+    plugin_loader = None
+    candidates = []
+    for root in (os.environ.get("TERMINAL9_RESOURCE_ROOT"),
+                 os.environ.get("TERMINAL9_SOURCE_ROOT")):
+        if root:
+            candidates.append(os.path.join(root, "terminal9-plugins.bash"))
+            candidates.append(os.path.join(root, "shell", "terminal9-plugins.bash"))
+    candidates += [os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                os.pardir, "shell", "terminal9-plugins.bash"),
+                   "/usr/share/terminal9/terminal9-plugins.bash"]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            plugin_loader = candidate
+            break
+    bash_mode = "--noprofile --norc"
+    if plugin_loader:
+        args.extend(["--ro-bind-try", plugin_loader,
+                     "/commands/terminal9-plugins.bash"])
+        bash_mode = "--noprofile --rcfile /commands/terminal9-plugins.bash"
     share_host = os.path.join(workspace, "share") if have_ws else ""
     args.extend(["--setenv", "HOME", "/work", "--setenv", "PATH", "/commands:/bin:/usr/bin",
                  "--setenv", "TERM", "xterm-256color", "--setenv", "HISTFILE", "/dev/null",
@@ -528,8 +645,11 @@ def sandbox_command(mode, ui, workspace=None):
                  # The broker's mode socket is bound at /run/net inside the
                  # sandbox; point the ctl helper at it so `status` works.
                  "--setenv", "TERMINAL9_MODE_SOCK", "/run/net",
+                 # The regular pane's plugin scan also covers the resource
+                 # root; /usr is already bound read-only inside.
+                 "--setenv", "TERMINAL9_RESOURCE_ROOT", "/usr/share/terminal9",
                  "--remount-ro", "/", "--chdir", "/work", "--",
-                 "/usr/bin/script", "-qefc", sandbox_banner(has_share) + "exec /bin/bash --noprofile --norc -i",
+                 "/usr/bin/script", "-qefc", sandbox_banner(has_share) + "exec /bin/bash " + bash_mode + " -i",
                  "/dev/null"])
     return args
 

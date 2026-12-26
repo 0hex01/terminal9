@@ -292,7 +292,7 @@ def sweep_stale_cgroups():
 
 
 def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
-               vm_mode=False, pane_flags=None):
+               vm_mode=False, pane_flags=None, pane_name=None):
     """Host-network pane: same approve/deny gate, scoped by cgroupv2 match.
 
     Loopback is exempt so host-local apps (e.g. mixer -> 127.0.0.1) keep
@@ -343,18 +343,35 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
     with contextlib.ExitStack() as reservation:
         # Hold the name through table and socket cleanup, but serialize only
         # the sweep and claim so concurrent panes can run independently.
-        with (BASE / ".allocation.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            sweep_stale_cgroups()
-            p = reservation.enter_context(pane_dir(cgroup=True))
-        pane = p.name
-        cgname = pane.replace("-", "_")
-        cg_dir = CGROUP_ROOT / cgname
         try:
-            if proc_starttime(pane_pid) != pane_start:
-                raise RuntimeError("pane process identity changed before cgroup placement")
-            # The peer is launch.py; exec preserves the PID through enter/shell.
-            (cg_dir / "cgroup.procs").write_text(f"{pane_pid}\n")
+            if pane_name is not None:
+                # Reattach: the pane's cgroup already exists and is populated —
+                # the peer proved membership before this call. Reuse it instead
+                # of allocating a fresh pane dir.
+                pane = pane_name
+                cgname = pane.replace("-", "_")
+                cg_dir = CGROUP_ROOT / cgname
+                p = BASE / pane
+                p.mkdir(exist_ok=True)
+                # A stale table or approve socket blocks recreation; a
+                # healthy pane would have failed the mode-socket probe
+                # before reaching here.
+                p.joinpath("approve").unlink(missing_ok=True)
+                subprocess.run(["/usr/sbin/nft", "delete", "table", "inet",
+                                f"t9cg_{cgname}"], check=False,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                with (BASE / ".allocation.lock").open("a") as lock:
+                    fcntl.flock(lock, fcntl.LOCK_EX)
+                    sweep_stale_cgroups()
+                    p = reservation.enter_context(pane_dir(cgroup=True))
+                pane = p.name
+                cgname = pane.replace("-", "_")
+                cg_dir = CGROUP_ROOT / cgname
+                if proc_starttime(pane_pid) != pane_start:
+                    raise RuntimeError("pane process identity changed before cgroup placement")
+                # The peer is launch.py; exec preserves the PID through enter/shell.
+                (cg_dir / "cgroup.procs").write_text(f"{pane_pid}\n")
             table = f"t9cg_{cgname}"
             match = f'socket cgroupv2 level 2 "terminal9/{cgname}"'
             nft(f"""table inet {table} {{
@@ -363,7 +380,7 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
   oifname "lo" accept
   ct direction reply accept
   ip6 hoplimit 255 icmpv6 type {{ nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert, nd-redirect }} accept
-  {match} meta l4proto {{ tcp, udp, icmp, ipv6-icmp }} queue num {qnum}
+  {match} meta l4proto {{ tcp, udp, icmp, ipv6-icmp }} queue num {qnum} bypass
   {match} drop
  }}
  chain inbound {{
@@ -497,7 +514,8 @@ def run():
     ram_mode = msg[:1] == b"R" and len(msg) == 9
     cgroup_mode = msg[:1] == b"L" and len(msg) == 9
     vm_mode = msg[:1] == b"V" and len(msg) == 9
-    if (not (sandbox or netns_mode or cgroup_mode or ram_mode or vm_mode) or flags & socket.MSG_CTRUNC or
+    reattach = msg[:1] == b"A" and len(msg) > 2
+    if (not (sandbox or netns_mode or cgroup_mode or ram_mode or vm_mode or reattach) or flags & socket.MSG_CTRUNC or
         len(fds) != 1 or
         fds[0][:2] != (socket.SOL_SOCKET, socket.SCM_RIGHTS) or len(fds[0][2]) != 4):
         raise ValueError("invalid pane request")
@@ -510,6 +528,46 @@ def run():
     if not pane_flags.get("private"):
         log(f"broker starting pid={pane_pid} uid={uid} gid={gid} "
             f"mode={'sandbox' if sandbox else 'netns' if netns_mode else 'ram' if ram_mode else 'vm' if vm_mode else 'cgroup'}")
+    if reattach:
+        # Re-register a pane whose broker died (package reinstall restarts
+        # the service). The requester names the cgroup it wants back; only a
+        # process already inside it may claim it — otherwise any local
+        # process could hijack another pane's approval surface.
+        try:
+            cgname = msg[1:].decode("ascii")
+        except UnicodeDecodeError:
+            raise ValueError("invalid reattach pane name")
+        pane = cgname.replace("_", "-")
+        if not re.fullmatch(r"pane-[0-9]{8}", pane):
+            raise ValueError("invalid reattach pane name")
+        try:
+            own = Path(f"/proc/{pane_pid}/cgroup").read_text()
+        except OSError:
+            raise RuntimeError("reattach peer is gone")
+        if f":/terminal9/{cgname}\n" not in own and not own.rstrip().endswith(f":/terminal9/{cgname}"):
+            raise RuntimeError("reattach peer is not a member of the pane cgroup")
+        cg_dir = CGROUP_ROOT / cgname
+        if not cg_dir.is_dir() or not cg_dir.joinpath("cgroup.procs").read_text().strip():
+            raise RuntimeError("pane cgroup is gone or empty")
+        # A still-gated pane's mode socket answers `status`; refuse to
+        # rebuild a live pane's table. A stale socket file fails the probe
+        # and the rebuild proceeds.
+        probe_path = BASE / f"mode-cg-{pane}"
+        if probe_path.exists():
+            try:
+                probe = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+                probe.settimeout(1)
+                probe.connect(str(probe_path))
+                probe.sendall(b"status")
+                if probe.recv(16):
+                    control.send(json.dumps({"error": "pane already gated"}).encode())
+                    return
+            except OSError:
+                pass
+            probe_path.unlink(missing_ok=True)
+        log(f"broker reattaching pane={pane} pid={pane_pid} uid={uid}")
+        run_cgroup(control, lease, pane_pid, 0, uid, pane_name=pane)
+        return
     if cgroup_mode or ram_mode or vm_mode:
         run_cgroup(control, lease, pane_pid, pane_start, uid,
                    ram_mode=ram_mode, vm_mode=vm_mode,

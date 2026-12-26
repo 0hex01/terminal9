@@ -69,8 +69,8 @@ Run it from the build tree without installing:
 
 ```sh
 make package
-# produces ./terminal9-3.1.deb
-sudo apt install ./terminal9-3.1.deb
+# produces ./terminal9-3.2.deb
+sudo apt install ./terminal9-3.2.deb
 ```
 
 The package is self-contained: it ships the full network stack, systemd units,
@@ -79,8 +79,8 @@ and shell commands, declares its dependencies, and its `postinst` grants the
 
 `make package` stages files under `pkg/` and runs `dpkg-deb`. Keep `pkg/DEBIAN/`
 for the package metadata and maintainer scripts. The distributed installer
-is named `terminal9-3.1.deb`. Check its internal version with
-`dpkg-deb -f ./terminal9-3.1.deb Version` before installing.
+is named `terminal9-3.2.deb`. Check its internal version with
+`dpkg-deb -f ./terminal9-3.2.deb Version` before installing.
 
 The Kodachi plugin is built separately. Install `build-essential`, `pkg-config`
 and `libgtk-3-dev`, then run `make` and `make test` in its source directory.

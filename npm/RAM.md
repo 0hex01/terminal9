@@ -35,8 +35,8 @@ panes retain their existing network modes. Filesystem isolation still applies;
 non-loopback inbound connections remain blocked by the pane's network
 isolation. Remote network effects are not undone on exit.
 
-`9vm` cannot be started from a RAM session. Start it from regular Terminal9 so
-the guest's base image and saved qcow2 disks use the normal VM data directory.
+Start and manage Debian and Kodachi VMs from regular Terminal9. RAM sessions
+block VM launch, reopen and deletion. See [virtual machines](VM.md).
 
 ## RAM-only package installs
 

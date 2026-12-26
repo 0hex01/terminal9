@@ -1,11 +1,11 @@
 # Terminal9 virtual machine
 
 `9vm` replaces the current pane with a headless Debian 13 virtual machine.
-The guest's serial console runs in the pane. `9vm-gui` provisions a desktop
+The guest's serial console runs in the pane. `9vm-gui` or `9vm gui` provisions a desktop
 variant instead: the same guest plus XFCE, LightDM auto-login to the
 `terminal9` desktop, and Terminal9 itself installed from a payload tarball
-the host passes through a QEMU `fw_cfg` file — version-matched to the host
-package, with the maintainer APT repository as a fallback — so the guest's
+on the cloud-init seed CD. The payload matches the host package, with the
+maintainer APT repository as a fallback. The guest's
 own Terminal9 has the full `9help` command set. QEMU's GTK display window
 shows the desktop, and the serial console still runs in the pane. Each variant has its own prepared
 base, so headless VMs stay small and provision quickly.
@@ -18,7 +18,7 @@ provisioned as headless self-converts the first time it is opened with
 from `9sandbox`, which remains the offline bubblewrap sandbox described in
 [SANDBOX.md](SANDBOX.md).
 
-## First launch
+## First Debian launch
 
 On each regular Terminal9 startup, a background check looks for the Debian
 cloud image. If it is missing, Terminal9 downloads and SHA-512-verifies it
@@ -56,6 +56,50 @@ available and falls back to slower QEMU software emulation. Install the
 `qemu-system-x86`, `qemu-utils`, `genisoimage`, and `ca-certificates` packages
 on the host; the Terminal9 Debian package declares these dependencies.
 
+## Kodachi XFCE
+
+Install the `3.2` build from `terminal9-3.2.deb` and restart
+Terminal9. The optional `9vm-kodachi` 1.0 plugin requires `7zip`, `fakeroot`,
+`e2fsprogs`, `qemu-utils` and `qemu-system-x86`. Install `qemu-system-gui`
+for the desktop. From a regular Terminal9 pane, run the following command
+with the path to the built plugin bundle.
+
+```bash
+plugin ~/CascadeProjects/kodachi-1.0_plugin/9vm-kodachi.bash
+```
+
+Authenticate with sudo for installation and each launch. The installer and
+launcher print the download links and destination folder when media is missing.
+Visit the [official downloads page](https://kodachi.cloud/downloads/) and copy
+one [Kodachi XFCE ISO](https://kodachi.cloud/downloads/download.php?f=xfce-iso)
+into `~/.local/share/terminal9/9vm-kodachi/iso/`. If `XDG_DATA_HOME` is set,
+use the folder printed by the plugin. Keep the original ISO for saved VMs.
+
+On first launch, scroll to the end of the agreement to enable **Agree**.
+Choose **Disagree** or close the window to cancel. Both modes share the
+acceptance record until the agreement changes. Confirm pane replacement
+and unlock the disk with your host password when prompted.
+
+- `9vm-kodachi` opens the serial console. Guest login details appear above the first login prompt.
+- `9vm-kodachi gui` opens XFCE in a separate QEMU window. The Terminal9 prompt runs commands on the **host**. Use the XFCE terminal for guest commands.
+
+New VMs blink `Loading` at the terminal cursor during gaps in output. `9open` and `9vmopen` blink `Opening` at the cursor during selection and quiet stretches of startup or resume. It disappears at the login or shell prompt and stays off while the prompt is idle.
+
+On X11, Terminal9 arranges the host prompt and QEMU side by side on launch and resume.
+The terminal cursor shows a blinking `Saving` during a save and `Pausing` while QEMU writes the memory snapshot. Canceling either operation clears the indicator.
+
+Run `9save` to keep disk changes or `9pause` to keep the running session.
+Both commands work from the guest and the graphical VM's host prompt.
+`exit` or `logout` requests shutdown and returns to a regular pane. Unsaved
+workspaces are discarded. `9vmopen` restores the saved display mode and
+checks the ISO against its recorded SHA-256 digest.
+
+New Kodachi workspaces use a sparse 24 GiB LUKS-encrypted QCOW2 persistence
+disk. The plugin creates the initial filesystem in memory. Terminal9 checks
+the encryption format and disk with `qemu-img` before starting QEMU, including
+on resume. Existing disks retain their capacity. The ISO, workspace name,
+configuration and ISO digest remain readable.
+
 ## Virtual disks
 
 The verified Debian image and prepared headless base are stored under
@@ -66,18 +110,18 @@ copy-on-write disk in `~/.local/share/terminal9/vms/`.
 - Unsaved VM workspaces are discarded when the pane closes.
 - Run `9save` in the guest to open the name/overwrite dialog and keep its disk.
 - Run `9open` in a VM pane to select a different saved VM.
-- Run `9vmopen` from any pane to start a saved VM directly.
-- Run `9vmpause` inside a VM (or from the pane's host shell) to save
+- Run `9vmopen` from a regular or VM pane to start a saved VM directly.
+- Run `9vmpause`, `9pause`, `vmpause`, or `9vm-pause` inside a VM (or from the pane's host shell) to save
   RAM/device state, stop QEMU, and return to a regular pane. An unsaved VM
   prompts for a name first (the same dialog `9save` opens); `9vmopen`
   resumes directly to the frozen state — no boot. Paused VMs show
   `(paused)` in the open list.
-- Run `9delete` in a VM or `9vmdelete` from any pane to delete a saved disk,
+- Run `9delete` in a VM or `9vmdelete` from a regular or VM pane to delete a saved disk,
   after confirmation.
 
 VM overlays use QEMU's LUKS encryption. A root-owned per-user key is released
 through sudo before QEMU starts; the key is held in `/dev/shm` only while the
-VM runs. Legacy plaintext disks are copied to an encrypted disk on first open.
+VM runs. Legacy plaintext Debian disks are copied to an encrypted disk on first open.
 The original remains as an unencrypted backup; remove it only after verifying
 the encrypted copy. The per-user key is stored under `/var/lib/terminal9`;
 back it up securely because losing it makes encrypted VM disks and pause
@@ -94,8 +138,8 @@ automatically.
 The prepared cloud-init base is versioned; new VMs get the current guest
 commands, while existing saved VM disks are not modified automatically.
 
-Typing `exit` at the guest's serial login shuts down the VM and replaces the
-pane with a fresh regular shell. Closing the pane/window requests a guest
+Typing `exit` at the guest's serial login shuts down the VM and returns to the
+original host shell. Its history stays locked or unlocked as before. Closing the pane/window requests a guest
 powerdown over a private local QMP socket; QEMU is isolated from the terminal's
 process group so pane hangup cannot immediately kill it. If the guest does not
 respond within 45 seconds, Terminal9 uses a termination fallback. Only saved
@@ -118,8 +162,7 @@ desktop session sockets. Files written to a saved VM disk persist in that VM;
 they do not modify host files. This is a VM boundary, not protection against
 host compromise through a QEMU or kernel vulnerability.
 
-Guest GUI applications have no display to attach to and will not be shown,
-unless the VM was started with `9vm-gui`, whose prepared guest runs an
+The Debian desktop launched with `9vm-gui` runs an
 XFCE desktop with LightDM auto-login. The display's virtual console
 (`tty1`) also auto-logs in as `terminal9`, the same as the serial console
 in the pane; there is no

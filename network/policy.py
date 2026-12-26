@@ -35,7 +35,7 @@ RULES = """table inet terminal9 {
   type filter hook output priority filter; policy drop;
   ct direction reply accept
   ip6 hoplimit 255 icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept
-  meta l4proto { tcp, udp, icmp, ipv6-icmp } queue num 0
+  meta l4proto { tcp, udp, icmp, ipv6-icmp } queue num 0 bypass
  }
 }
 """
