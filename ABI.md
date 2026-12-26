@@ -57,6 +57,10 @@ invalid)`) and unloaded.
 ## `Terminal9NativeHostV1`
 
 ```c
+typedef gboolean (*Terminal9NativeContextMenuPopulateV1)(
+    GtkWidget *window, GtkWidget *menu, gdouble x, gdouble y,
+    gpointer user_data);
+
 typedef struct Terminal9NativeHostV1 {
     uint32_t abi_version;   /* host ABI version (= 1) */
     uint32_t struct_size;   /* sizeof the host struct actually provided */
@@ -69,6 +73,12 @@ typedef struct Terminal9NativeHostV1 {
     gchar *(*get_plugin_data_dir)(const gchar *plugin_id);
     void (*show_message)(GtkWidget *parent, const gchar *title,
                          const gchar *message);
+    /* Since 2.8.15: register the takeover window's context-menu populator.
+     * NULL clears it. Older hosts leave this field absent (struct_size
+     * smaller than the full struct) — check before calling. */
+    void (*set_context_menu_populator)(
+        GtkWidget *window, Terminal9NativeContextMenuPopulateV1 populate,
+        gpointer user_data);
 } Terminal9NativeHostV1;
 ```
 
@@ -82,6 +92,7 @@ Callback semantics:
 | `add_accelerator` | Parses `accelerator` (e.g. `"<Control><Shift>e"`) and binds the menu item's `activate` signal in the window's plugin accel group. No-op for unparsable accelerators, non-menu-items, or missing accel group. |
 | `get_plugin_data_dir` | Returns a newly-allocated path `~/.config/terminal9/plugin-data/<plugin_id>` created mode `0700`; caller frees. `plugin_id` must match the same `[A-Za-z0-9._-]` charset or `nullptr` is returned. |
 | `show_message` | Shows a modal `GtkMessageDialog` (info, close button) transient for `parent`'s toplevel. `title` falls back to "Terminal9 Plugin". |
+| `set_context_menu_populator` | Registers a callback invoked when the user right-clicks the takeover window's content area, so the plugin can populate its own context menu. `NULL` clears it. Added in 2.8.15 — check `struct_size` covers this field before calling it on older hosts. |
 
 The host pointer is valid for the life of the process; plugins typically stash
 it in their instance data.

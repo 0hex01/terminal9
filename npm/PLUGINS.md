@@ -13,7 +13,8 @@ a Bash script; define a function and open a new pane to use it. From Terminal9,
 run
 `plugin /path/to/my-plugin.bash` to install a copy persistently and load it in
 the current pane. Use `list plugins` to inspect plugins loaded in the current
-pane and `delete plugins` to select and remove a persistent user plugin.
+pane, `adopt plugins` to make file-installed plugins apt-managed,
+and `delete plugins` to select and remove a persistent user plugin.
 Deletion removes the user launcher and files/data registered in its cleanup
 manifest; a same-named project/system plugin may still load.
 Definitions already loaded remain active until the current pane

@@ -31,8 +31,14 @@ plugin /path/to/my-plugin.bash
 ```
 
 This copies the file into the user plugin directory and sources it in the
-current pane; the copy loads automatically in later panes. `list plugins`
-shows plugins loaded in the current pane. `delete plugins` presents
+current pane; the copy loads automatically in later panes. When the file
+matches a loader shipped by a plugin package (registered in
+`/usr/share/terminal9/plugin-packages`), `plugin` also installs that apt
+package automatically so `apt upgrade` keeps the plugin current — a failed
+apt install still falls back to the plain file copy. `list plugins`
+shows plugins loaded in the current pane. `adopt plugins` converts plugins
+installed by file on older releases into apt-managed packages.
+`delete plugins` presents
 persistent user plugins for selection and confirmation. It removes the
 selected launcher and any sidecar files, directories, or native-plugin data
 declared in its `<launcher>.manifest`; a launcher without a manifest removes
@@ -42,7 +48,9 @@ system copies are not removed. Definitions already loaded in the current pane
 remain until that pane closes; native modules unload when Terminal9 restarts.
 
 The plugin's installer must write its cleanup manifest next to the installed
-launcher; `plugin` copies only the Bash file. For example, `my-plugin.bash.manifest`:
+launcher; `plugin` copies only the `.bash` file, so the loader's own install
+step (or the plugin's apt package) must place any `.so` and the manifest
+beside it. For example, `my-plugin.bash.manifest`:
 
 ```text
 terminal9-plugin-cleanup-v1
@@ -51,9 +59,12 @@ dir my-plugin-resources
 data org.example.myplugin
 ```
 
-`file` and `dir` name direct children of the user plugin directory; `data`
-names a direct child of `terminal9/plugin-data`. Paths, `.` and `..` are
-rejected. Declare only resources exclusively owned by this plugin.
+`file` and `dir` name direct children of the user plugin directory; `glob`
+matches names inside it (files only); `data` names a direct child of
+`terminal9/plugin-data` (and the same ID under `~/.local/share/terminal9`);
+`homefile` names a file relative to `$HOME` for out-of-root seeds (files
+only, never dirs). Paths, `.` and `..` are rejected. Declare only resources
+exclusively owned by this plugin.
 Deletion shows the registered paths before confirmation, including saved
 data. Symlinks inside a registered bundle are unlinked without following their
 targets. Source checkouts, external caches, and downloads are outside this
