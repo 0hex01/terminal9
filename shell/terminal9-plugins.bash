@@ -204,6 +204,7 @@ delete() {
     local data_root=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugin-data
     local -a removable=() bundle_files=() bundle_dirs=() data_ids=()
     local file manifest candidate loaded_file is_loaded index=0 selection answer target
+    local owner_pkg=
     local line header_seen=0 kind value extra path
     if [[ $# != 1 || $1 != plugins ]]; then
         printf 'Usage: delete plugins\n' >&2
@@ -344,6 +345,15 @@ delete() {
         fi
     done
 
+    # The deb payload for this loader lives in /usr/lib/terminal9-plugins/;
+    # deleting only the user copy leaves the owning package installed, so
+    # offer to purge it too.
+    if command -v dpkg-query >/dev/null 2>&1; then
+        owner_pkg=$(dpkg-query -S -- "${target##*/}" 2>/dev/null \
+            | awk -F': ' '$2 ~ "^/usr/lib/terminal9-plugins/" {
+                split($1, owners, ","); print owners[1]; exit }')
+    fi
+
     printf 'Files to remove (if present):\n'
     printf '  %s\n' "$target" "$manifest"
     for file in "${bundle_files[@]}" "${bundle_dirs[@]}"; do
@@ -352,7 +362,12 @@ delete() {
     for file in "${data_ids[@]}"; do
         printf '  %s/%s (including saved data)\n' "$data_root" "$file"
     done
-    read -r -p "Permanently delete ${target##*/} and its registered files/data? [y/N] " answer
+    if [[ -n $owner_pkg ]]; then
+        printf '  apt package: %s (purged for all users)\n' "$owner_pkg"
+        read -r -p "Permanently delete ${target##*/}, its registered files/data, and purge $owner_pkg? [y/N] " answer
+    else
+        read -r -p "Permanently delete ${target##*/} and its registered files/data? [y/N] " answer
+    fi
     case $answer in
         [yY]|[yY][eE][sS]) ;;
         *) printf 'Plugin deletion cancelled.\n'; return 1 ;;
@@ -380,6 +395,13 @@ delete() {
     done
     [[ ! -e $target && ! -L $target ]] || rm -f -- "$target" || return 1
     [[ ! -e $manifest && ! -L $manifest ]] || rm -f -- "$manifest" || return 1
+    if [[ -n $owner_pkg ]] && dpkg-query -W "$owner_pkg" >/dev/null 2>&1; then
+        printf 'Terminal9: purging owning package %s...\n' "$owner_pkg"
+        if ! sudo apt-get purge -y "$owner_pkg"; then
+            printf 'Terminal9: apt purge of %s failed; run: sudo apt purge %s\n' \
+                "$owner_pkg" "$owner_pkg" >&2
+        fi
+    fi
     printf 'Deleted %s and its registered files/data. Current-shell definitions remain until this pane closes.\n' \
         "${target##*/}"
 }

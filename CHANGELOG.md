@@ -2,6 +2,9 @@
 
 ## 3.2
 
+- `delete plugins` now offers to `apt purge` the owning plugin package
+  (resolved through `/usr/lib/terminal9-plugins/` ownership) so a deleted
+  plugin no longer shows as still installed to apt.
 - Keep pane networking alive across a `terminal9-network` broker restart (for
   example while `apt install --reinstall terminal9` runs inside a pane):
   per-pane nft queues now carry the `bypass` verdict flag so outbound traffic
