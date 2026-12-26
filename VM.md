@@ -58,8 +58,8 @@ on the host; the Terminal9 Debian package declares these dependencies.
 
 ## Kodachi XFCE
 
-Install the `3.2` build from `terminal9-3.2.deb` and restart
-Terminal9. The optional `9vm-kodachi` 1.0 plugin requires `7zip`, `fakeroot`,
+Install the `3.7` build from `terminal9-3.7.deb` and restart
+Terminal9. The optional `9vm-kodachi` 1.3 plugin requires `7zip`, `fakeroot`,
 `e2fsprogs`, `qemu-utils` and `qemu-system-x86`. Install `qemu-system-gui`
 for the desktop. From a regular Terminal9 pane, run the following command
 with the path to the built plugin bundle.

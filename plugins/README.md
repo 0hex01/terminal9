@@ -90,7 +90,7 @@ removing a native module.
 
 ## Kodachi VM
 
-The separate `9vm-kodachi` 1.0 bundle targets Terminal9 `3.1`.
+The separate `9vm-kodachi` 1.3 bundle targets Terminal9 `3.1` and later.
 Install `9vm-kodachi.bash` with `plugin` from the complete built bundle.
 Its ABI v1 module displays the agreement. The runner requests the serial
 console with `9vm-kodachi` or the XFCE desktop with `9vm-kodachi gui`.
@@ -98,15 +98,15 @@ Keep the installed runner and original ISO available for `9vmopen`.
 
 ## ClientWeb
 
-ClientWeb 2.0 is maintained in its own repository:
-https://github.com/0hex01/clientweb_terminal9_plugin-2.0
+ClientWeb 2.11 is maintained in its own repository:
+https://github.com/0hex01/clientweb_terminal9_plugin-2.11
 
 Install its versioned Bash launcher from a Terminal9 pane:
 
 ```sh
-plugin "/path/to/clientweb-2.0-terminal9.bash"
+plugin "/path/to/clientweb-2.11-terminal9.bash"
 ```
 
-The 2.0 launcher uses the CEF native plugin ID `clientweb-2.0` and removes the
+The 2.11 launcher uses the CEF native plugin ID `clientweb-2.11` and removes the
 obsolete user-installed ClientWeb launcher and module as part of installation.
 Terminal9 no longer bundles the old WebKit ClientWeb launcher.

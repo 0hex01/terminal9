@@ -15,7 +15,7 @@ flatpak install flathub org.gnome.Platform//48 org.gnome.Sdk//48
 
 ```sh
 ./build-flatpak.sh           # build + install for current user
-./build-flatpak.sh bundle    # also write ../terminal9-3.1.flatpak
+./build-flatpak.sh bundle    # also write ../terminal9-3.7.flatpak
 flatpak run org.terminal9.Terminal9
 ```
 

@@ -35,7 +35,7 @@ integration, and the privileged network broker, and declares its own
 dependencies:
 
 ```sh
-sudo apt install ./terminal9-3.2.deb
+sudo apt install ./terminal9-3.7.deb
 ```
 
 That single command installs everything and activates the network broker
@@ -197,7 +197,7 @@ See [SANDBOX.md](SANDBOX.md).
 
 VM and sandbox sessions retain the original host shell and its history lock state. `Loading`, `Opening`, `Saving`, and `Pausing` blink at the terminal cursor while waiting.
 
-The distributed `terminal9-3.2.deb` contains package version `3.2`.
+The distributed `terminal9-3.7.deb` contains package version `3.7`.
 For Kodachi, install the separate plugin and supply the official XFCE ISO.
 In desktop mode, type guest commands in QEMU. Use `9save` or `9pause` at
 the Terminal9 host prompt to keep the VM before leaving. See the
@@ -282,7 +282,7 @@ sudo apt install build-essential pkg-config libgtk-3-dev libvte-2.91-dev \
   qemu-system-x86 qemu-utils genisoimage ca-certificates
 make
 ./terminal9
-make package   # builds terminal9-3.2.deb
+make package   # builds terminal9_3.7_amd64.deb
 ```
 
 For source installs that need the network broker without the deb, run

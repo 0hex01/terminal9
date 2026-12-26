@@ -48,7 +48,7 @@ dependencies, and its maintainer scripts grant the required file capability and
 enable the broker socket. Installing is a single step:
 
 ```sh
-sudo apt install ./terminal9-3.2.deb
+sudo apt install ./terminal9-3.7.deb
 ```
 
 `apt` installs the declared dependencies. The `postinst` script runs `setcap`, reloads systemd,

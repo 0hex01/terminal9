@@ -18,6 +18,6 @@ flatpak-builder --user --install --force-clean build-dir "$MANIFEST"
 
 if [ "$1" = bundle ]; then
     flatpak-builder --repo=repo --force-clean build-dir "$MANIFEST"
-    flatpak build-bundle repo ../terminal9-3.1.flatpak org.terminal9.Terminal9
-    echo "Wrote ../terminal9-3.1.flatpak"
+    flatpak build-bundle repo ../terminal9-3.7.flatpak org.terminal9.Terminal9
+    echo "Wrote ../terminal9-3.7.flatpak"
 fi
