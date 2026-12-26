@@ -11,13 +11,23 @@ commands = {"9private": {"on": b"P", "off": b"p", "status": b"?"},
             "9netns": {"": b"N", "off": b"n"},
             "9sandbox-net": {k: ("net-"+k).encode() for k in ("on", "off", "status")},
             "9save": {"": b"V"}, "9open": {"": b"O"}, "9delete": {"": b"D"}}
+examples = {"9private": "9private on     # stop scrollback in this pane",
+            "9sandbox-net": "9sandbox-net on      # request network for the sandbox\n"
+                            "  9sandbox-net status   # off, pending or on",
+            "9netns": "9netns off      # return the pane to the host network",
+            "9vm": "9vm gui         # start the Debian desktop in QEMU",
+            "9vm-gui": "9vm-gui         # same as 9vm gui"}
 name = os.path.basename(sys.argv[0])
 args = commands.get(name)
 if args is None:
     sys.exit(name + " is not a Terminal9 pane command.")
+if len(sys.argv) == 2 and sys.argv[1] in ("-V", "--version"):
+    print(name + " (Terminal9 3.8)")
+    sys.exit(0)
 action = sys.argv[1] if len(sys.argv) == 2 else ""
 if len(sys.argv) > 2 or action not in args:
-    sys.exit("Usage: " + name + " " + "|".join(a for a in args if a))
+    extra = ("\nExamples:\n  " + examples[name]) if name in examples else ""
+    sys.exit("Usage: " + name + " " + "|".join(a for a in args if a) + extra)
 net = name == "9sandbox-net"
 try:
     with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET if net else socket.SOCK_STREAM) as sock:

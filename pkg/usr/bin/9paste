@@ -3,10 +3,11 @@ set -eu
 dir=${XDG_CONFIG_HOME:-"$HOME/.config"}/terminal9
 flag=$dir/multiline-paste-confirmation-off
 case "$#:${1-}" in
+    1:--version|1:-V) echo '9paste (Terminal9 3.8)'; exit 0 ;;
     1:off) umask 077; mkdir -p -- "$dir"; touch -- "$flag" ;;
     1:on) rm -f -- "$flag" ;;
     0:|1:status) ;;
-    *) printf 'Usage: 9paste [on|off|status]\n' >&2; exit 2 ;;
+    *) printf 'Usage: 9paste [on|off|status]\n  e.g. 9paste off    # stop confirming multiline pastes\n' >&2; exit 2 ;;
 esac
 if [ -f "$flag" ]; then state=off; else state=on; fi
 printf 'Multiline paste confirmation: %s\n' "$state"

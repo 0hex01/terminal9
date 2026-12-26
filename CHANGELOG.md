@@ -1,6 +1,12 @@
 # Changelog
 
 
+## 3.8
+
+- Pane commands and shell helpers that take arguments now print real-world
+  usage examples alongside the usage line (9private, 9sandbox-net, 9netns,
+  9vm, 9gui, 9paste).
+
 ## 3.7
 
 - plugin <file> now adopts the matching apt package automatically instead of

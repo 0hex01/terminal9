@@ -77,7 +77,7 @@ plugin() {
     elif [[ $# == 1 ]]; then
         source_file=$1
     else
-        printf 'Usage: plugin <file.bash>\n' >&2
+        printf 'Usage: plugin <file.bash>\n  e.g. plugin ~/Downloads/my-plugin/my-plugin.bash\n' >&2
         return 2
     fi
     if [[ $source_file != *.bash || ! -f $source_file ||

@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 
+if [ "${1-}" = "--version" ] || [ "${1-}" = "-V" ]; then
+    echo "9ram (Terminal9 3.8)"
+    exit 0
+fi
+
 if [ "${TERMINAL9_RAM_SESSION:-}" = 1 ]; then
     echo "Already in a RAM session. Type exit to close it and reopen regular Terminal9."
     exit 1

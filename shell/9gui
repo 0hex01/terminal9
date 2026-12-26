@@ -11,10 +11,18 @@
 # DBUS, tokens) intact.
 set -eu
 
+if [ "${1-}" = "--version" ] || [ "${1-}" = "-V" ]; then
+    echo "9gui (Terminal9 3.8)"
+    exit 0
+fi
+
 if [ $# -lt 1 ]; then
     echo "Usage: 9gui <command> [args...]" >&2
     echo "Runs the program outside this pane's network cgroup so it can" >&2
     echo "accept inbound connections like a normal desktop app." >&2
+    echo "Examples:" >&2
+    echo "  9gui vlc                          # VLC's :8090 remote accepts connections" >&2
+    echo "  9gui python3 -m http.server 8090  # LAN can reach the file server" >&2
     exit 2
 fi
 
