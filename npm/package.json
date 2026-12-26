@@ -1,15 +1,15 @@
 {
   "name": "@0hex01/terminal9",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "A security-hardened Linux terminal emulator",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0hex01/terminal9-3.3.git"
+    "url": "git+https://github.com/0hex01/terminal9-3.4.git"
   },
   "homepage": "https://terminal9.neocities.org",
   "bugs": {
-    "url": "https://github.com/0hex01/terminal9-3.3/issues"
+    "url": "https://github.com/0hex01/terminal9-3.4/issues"
   },
   "keywords": [
     "terminal",

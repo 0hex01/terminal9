@@ -390,6 +390,17 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
   {match} drop
  }}
 }}""")
+            # A persisted mode survives broker restarts: enable/disable
+            # writes p/"mode" and a reattach restores it, so a pane's
+            # networkctl setting carries over instead of resetting.
+            saved_mode = p / "mode"
+            if saved_mode.is_file() and not saved_mode.is_symlink():
+                try:
+                    state = saved_mode.read_text().strip()
+                    if state in ("enabled", "disabled"):
+                        gate.set_enabled(state == "enabled")
+                except OSError:
+                    pass
             mode_path = BASE / f"mode-cg-{pane}"
             with listener(p/"approve", 0) as admin, listener(mode_path, uid) as mode:
                 control.send(json.dumps({"pane": pane, "mode": str(mode_path),
@@ -457,6 +468,11 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
                                     if action in (b"enable", b"disable") and (
                                             client_uid == 0 or (ram_mode and client_uid == uid)):
                                         gate.set_enabled(action == b"enable")
+                                        try:
+                                            (p / "mode").write_text(
+                                                "enabled" if gate.enabled else "disabled")
+                                        except OSError:
+                                            pass
                                     elif action != b"status":
                                         continue
                                     client.send(b"enabled" if gate.enabled else b"disabled")

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.4
+
+- Pane network mode (terminal9-networkctl enable/disable) is persisted in
+  the pane dir and restored on broker re-attach, so a pane keeps its
+  approval setting across terminal9 reinstalls instead of resetting to
+  gated.
+
 ## 3.3
 
 - `delete plugins` now retries failed removals with `sudo` (root-owned
