@@ -482,42 +482,50 @@ delete() {
         [yY]|[yY][eE][sS]) ;;
         *) printf 'Plugin deletion cancelled.\n'; return 1 ;;
     esac
+    # Package postinsts can leave root-owned artifacts inside the plugin
+    # dir (e.g. fetched runtimes); collect failures and retry with sudo.
+    local -a failed_paths=()
     for file in "${bundle_files[@]}"; do
         path=$persistent_dir/$file
         if [[ -e $path || -L $path ]] && ! rm -f -- "$path"; then
-            printf 'Terminal9: could not delete plugin file: %s\n' "$path" >&2
-            return 1
+            failed_paths+=("$path")
         fi
     done
     for file in "${bundle_dirs[@]}"; do
         path=$persistent_dir/$file
         if [[ -e $path || -L $path ]] && ! rm -rf -- "$path"; then
-            printf 'Terminal9: could not delete plugin directory: %s\n' "$path" >&2
-            return 1
+            failed_paths+=("$path")
         fi
     done
     for pattern in "${bundle_globs[@]}"; do
         for path in "$persistent_dir"/$pattern; do
             if [[ -e $path || -L $path ]] && ! rm -f -- "$path"; then
-                printf 'Terminal9: could not delete plugin file: %s\n' "$path" >&2
-                return 1
+                failed_paths+=("$path")
             fi
         done
     done
     for file in "${bundle_home[@]}"; do
         if [[ -e $HOME/$file || -L $HOME/$file ]] && ! rm -f -- "$HOME/$file"; then
-            printf 'Terminal9: could not delete plugin file: %s\n' "$HOME/$file" >&2
-            return 1
+            failed_paths+=("$HOME/$file")
         fi
     done
     for file in "${data_ids[@]}"; do
         for path in "$data_root/$file" "$xdg_data_root/$file"; do
             if [[ -e $path || -L $path ]] && ! rm -rf -- "$path"; then
-                printf 'Terminal9: could not delete plugin data: %s\n' "$path" >&2
-                return 1
+                failed_paths+=("$path")
             fi
         done
     done
+    if (( ${#failed_paths[@]} )); then
+        printf 'Terminal9: %d registered path(s) need elevated removal (root-owned):\n' \
+            "${#failed_paths[@]}"
+        printf '  %s\n' "${failed_paths[@]}"
+        if ! sudo rm -rf -- "${failed_paths[@]}"; then
+            printf 'Terminal9: could not remove the listed paths; run:\n  sudo rm -rf %s\n' \
+                "${failed_paths[*]}" >&2
+            return 1
+        fi
+    fi
     [[ ! -e $target && ! -L $target ]] || rm -f -- "$target" || return 1
     [[ ! -e $manifest && ! -L $manifest ]] || rm -f -- "$manifest" || return 1
     if [[ -n $owner_pkg ]] && dpkg-query -W "$owner_pkg" >/dev/null 2>&1; then

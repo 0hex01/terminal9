@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3
+
+- `delete plugins` now retries failed removals with `sudo` (root-owned
+  artifacts left by package postinsts, e.g. fetched runtimes), listing the
+  exact paths and falling back to a printed manual command.
+
 ## 3.2
 
 - `delete plugins` now offers to `apt purge` the owning plugin package
