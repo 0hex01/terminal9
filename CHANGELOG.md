@@ -3,7 +3,8 @@
 
 ## 3.9
 
-- Startup splash logo replaced with the new Terminal9 mark.
+- App icon: the desktop entry now ships its own icon (new Terminal9 mark,
+  hicolor 512x512) instead of the generic utilities-terminal system icon.
 
 ## 3.8
 
