@@ -90,7 +90,7 @@ plugin() {
         return 2
     fi
 
-    # A loader provided by a packaged plugin installs through apt instead, so
+    # A loader provided by a packaged plugin also installs the package, so
     # `apt upgrade` keeps it current regardless of the install method used.
     local registry=${TERMINAL9_RESOURCE_ROOT:-/usr/share/terminal9}/plugin-packages
     local pkg_entry pattern pkg_name=
@@ -102,14 +102,10 @@ plugin() {
         done < "$registry"
     fi
     if [[ -n $pkg_name ]]; then
-        printf 'Terminal9: %s is provided by the package %s.\n' \
+        printf 'Terminal9: %s is provided by the package %s; installing it via apt for managed upgrades.\n' \
             "${source_file##*/}" "$pkg_name"
-        read -r -p 'Also install that package via apt so `apt upgrade` keeps it current? [Y/n] ' answer
-        case $answer in
-            [nN]|[nN][oO]) ;;
-            *) sudo apt-get install -y "$pkg_name" ||
-                   printf 'Terminal9: apt install failed; installing the file only.\n' >&2 ;;
-        esac
+        sudo apt-get install -y "$pkg_name" ||
+            printf 'Terminal9: apt install failed; installing the file only.\n' >&2
     fi
 
     destination_dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins

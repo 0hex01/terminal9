@@ -1,6 +1,13 @@
 # Changelog
 
 
+## 3.7
+
+- plugin <file> now adopts the matching apt package automatically instead of
+  prompting, so plugins installed through the plugin command are managed by
+  apt upgrade by default. A failed apt install (offline, repo missing) still
+  falls back to the plain file copy.
+
 ## 3.6
 
 - plugin <file> now recognizes loaders provided by packaged plugins (via the
