@@ -2,7 +2,13 @@
 [[ ${BASH_VERSION-} ]] || return 0
 
 TERMINAL9_PLUGIN_API_VERSION=1
-TERMINAL9_LOADED_PLUGINS=()
+# Re-sourcing this file (framework update via the refresh watcher or
+# `reload plugins`) redefines functions but must not re-run the loader
+# scan — loaders carry side effects like sudo auth gates.
+declare -p TERMINAL9_LOADED_PLUGINS 2>/dev/null | grep -q '^declare \-a' ||
+    TERMINAL9_LOADED_PLUGINS=()
+if [[ -z ${_terminal9_plugin_framework_loaded-} ]]; then
+_terminal9_plugin_framework_loaded=1
 _terminal9_plugin_dirs=()
 _terminal9_plugin_files=()
 [[ -n ${TERMINAL9_RESOURCE_ROOT-} ]] &&
@@ -58,6 +64,7 @@ for ((_terminal9_plugin_i = 0;
 done
 
 unset _terminal9_plugin_dirs _terminal9_plugin_config
+fi
 unset _terminal9_plugin_seen_dirs _terminal9_plugin_seen_dir
 unset _terminal9_plugin_duplicate _terminal9_plugin_dir _terminal9_plugin_file
 unset _terminal9_plugin_files _terminal9_plugin_i _terminal9_plugin_j
@@ -409,12 +416,25 @@ delete() {
 # Plugins installed after this pane started (apt packages, or `plugin` run
 # in another pane) do not appear until the plugins directory is rescanned.
 # The loader only runs at pane start, so watch the directory's mtime from
-# PROMPT_COMMAND and source newly appeared loaders automatically.
+# PROMPT_COMMAND and source newly appeared loaders automatically. The
+# framework file itself is watched the same way, so upgrades to plugin,
+# delete, reload, and this watcher reach open panes too.
 _terminal9_plugin_seen_extra=()
 _terminal9_plugin_dir_stamp=
+_terminal9_plugin_self_stamp=$(stat -c %Y "${BASH_SOURCE[0]}" 2>/dev/null || echo missing)
 _terminal9_plugin_refresh() {
     local dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
-    local stamp file loaded_file seen
+    local stamp file loaded_file seen self self_stamp
+    self=${BASH_SOURCE[0]}
+    self_stamp=$(stat -c %Y "$self" 2>/dev/null || echo missing)
+    if [[ $self_stamp != "${_terminal9_plugin_self_stamp:-init}" ]]; then
+        _terminal9_plugin_self_stamp=$self_stamp
+        if [[ -r $self ]]; then
+            source "$self"
+            printf 'Terminal9: plugin framework updated: %s\n' "${self##*/}"
+            return 0
+        fi
+    fi
     [[ -d $dir && ! -L $dir ]] || return 0
     stamp=$(stat -c %Y "$dir" 2>/dev/null) || return 0
     [[ $stamp == "$_terminal9_plugin_dir_stamp" ]] && return 0
@@ -438,10 +458,24 @@ _terminal9_plugin_refresh() {
 }
 _terminal9_plugin_refresh
 
-if declare -p PROMPT_COMMAND 2>/dev/null | grep -q '^declare \-a'; then
-    PROMPT_COMMAND+=(_terminal9_plugin_refresh)
-else
-    PROMPT_COMMAND="_terminal9_plugin_refresh${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+# Re-sourcing this file (framework self-update) must not stack duplicate
+# PROMPT_COMMAND hooks.
+_terminal9_plugin_hook_present() {
+    local cmd
+    if declare -p PROMPT_COMMAND 2>/dev/null | grep -q '^declare \-a'; then
+        for cmd in "${PROMPT_COMMAND[@]}"; do
+            [[ $cmd == _terminal9_plugin_refresh ]] && return 0
+        done
+        return 1
+    fi
+    [[ $PROMPT_COMMAND == *_terminal9_plugin_refresh* ]]
+}
+if ! _terminal9_plugin_hook_present; then
+    if declare -p PROMPT_COMMAND 2>/dev/null | grep -q '^declare \-a'; then
+        PROMPT_COMMAND+=(_terminal9_plugin_refresh)
+    else
+        PROMPT_COMMAND="_terminal9_plugin_refresh${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+    fi
 fi
 
 reload() {
@@ -449,6 +483,9 @@ reload() {
         printf 'Usage: reload plugins\n' >&2
         return 2
     fi
+    # Re-source the framework first so upgraded plugin/delete/reload
+    # definitions reach this pane without opening a new one.
+    source "${BASH_SOURCE[0]}" 2>/dev/null
     _terminal9_plugin_dir_stamp=
     _terminal9_plugin_refresh
 }
