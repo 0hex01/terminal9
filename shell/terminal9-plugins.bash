@@ -535,6 +535,19 @@ delete() {
                 "$owner_pkg" "$owner_pkg" >&2
         fi
     fi
+    # Drop the pane's loaded/seen registry entries: `list plugins` should not
+    # keep showing a deleted plugin, and a later reinstall must auto-load
+    # again instead of being skipped by the directory watcher's seen-set.
+    local -a keep=()
+    for loaded_file in "${TERMINAL9_LOADED_PLUGINS[@]}"; do
+        [[ $loaded_file == "$target" ]] || keep+=("$loaded_file")
+    done
+    TERMINAL9_LOADED_PLUGINS=("${keep[@]}")
+    keep=()
+    for loaded_file in "${_terminal9_plugin_seen_extra[@]-}"; do
+        [[ $loaded_file == "$target" ]] || keep+=("$loaded_file")
+    done
+    _terminal9_plugin_seen_extra=("${keep[@]}")
     printf 'Deleted %s and its registered files/data. Current-shell definitions remain until this pane closes.\n' \
         "${target##*/}"
 }

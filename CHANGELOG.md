@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5
+
+- delete plugins now unregisters the plugin from the pane loaded and seen
+  registries, so list plugins no longer shows deleted plugins as
+  [removed] and a later reinstall auto-loads again.
+
 ## 3.4
 
 - Pane network mode (terminal9-networkctl enable/disable) is persisted in
