@@ -1,6 +1,11 @@
 # Changelog
 
 
+## 3.9.1
+
+- Rebuilt as 3.9.1 so installs that already received 3.9 upgrade cleanly via
+  apt (the deb content is unchanged: original splash, new app icon).
+
 ## 3.9
 
 - App icon: the desktop entry now ships its own icon (new Terminal9 mark,

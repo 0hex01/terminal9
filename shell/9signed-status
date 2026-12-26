@@ -73,7 +73,7 @@ def public_state():
 
 
 if sys.argv[1:] in (["--version"], ["-V"]):
-    print("9signed-status (Terminal9 3.9)")
+    print("9signed-status (Terminal9 3.9.1)")
     raise SystemExit(0)
 if sys.argv[1:] == ['--refresh'] and os.geteuid() == 0:
     publish()
