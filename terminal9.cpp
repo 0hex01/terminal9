@@ -39,7 +39,7 @@
 #include "history_store.hpp"
 #include "plugins/terminal9-native-plugin.h"
 
-static const char *TERMINAL9_VERSION = "3.5";
+static const char *TERMINAL9_VERSION = "3.6";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 

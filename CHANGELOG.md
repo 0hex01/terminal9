@@ -1,5 +1,14 @@
 # Changelog
 
+
+## 3.6
+
+- plugin <file> now recognizes loaders provided by packaged plugins (via the
+  new /usr/share/terminal9/plugin-packages registry) and offers to install
+  the apt package instead of copying the file, so plugins installed through
+  the plugin command are managed by dpkg and kept current by apt upgrade.
+  Declining or a failed apt install falls back to the plain file copy.
+
 ## 3.5
 
 - delete plugins now unregisters the plugin from the pane loaded and seen

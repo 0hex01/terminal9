@@ -90,6 +90,31 @@ plugin() {
         return 2
     fi
 
+    # A loader provided by a packaged plugin installs through apt instead, so
+    # `apt upgrade` keeps it current regardless of the install method used.
+    local registry=${TERMINAL9_RESOURCE_ROOT:-/usr/share/terminal9}/plugin-packages
+    local pkg_entry pattern pkg_name=
+    if [[ -r $registry && ! -L $registry ]]; then
+        while IFS=$' \t' read -r pattern pkg_name _; do
+            [[ -n $pattern && $pattern != \#* && -n $pkg_name ]] || continue
+            [[ ${source_file##*/} == $pattern ]] && break
+            pkg_name=
+        done < "$registry"
+    fi
+    if [[ -n $pkg_name ]]; then
+        printf 'Terminal9: %s is provided by the package %s.\n' \
+            "${source_file##*/}" "$pkg_name"
+        read -r -p 'Install it with apt so `apt upgrade` keeps it current? [Y/n] ' answer
+        case $answer in
+            [nN]|[nN][oO]) ;;
+            *) if sudo apt-get install -y "$pkg_name"; then
+                   printf 'Installed %s; its loader is placed by the package.\n' "$pkg_name"
+                   return 0
+               fi
+               printf 'Terminal9: apt install failed; falling back to file install.\n' >&2 ;;
+        esac
+    fi
+
     destination_dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
     if [[ -e $destination_dir && ( ! -d $destination_dir || -L $destination_dir ) ]]; then
         printf 'Terminal9: plugin directory is not a regular directory: %s\n' \

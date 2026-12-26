@@ -1,0 +1,9 @@
+# Loader glob (matched against the installed file's basename) followed by
+# the apt package that provides it. `plugin <file>` routes matching loaders
+# through `apt install` so `apt upgrade` keeps them current no matter how
+# they were first installed.
+9lab.bash	terminal9-9lab-plugin
+9vm-kodachi.bash	terminal9-kodachi-plugin
+putty-terminal9.bash	terminal9-putty-plugin
+ssh-terminal9.bash	terminal9-ssh-plugin
+clientweb-*-terminal9.bash	terminal9-clientweb-plugin

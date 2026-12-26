@@ -35,6 +35,7 @@ install: terminal9
 	install -Dm644 shell/terminal9.desktop "$(DESTDIR)$(PREFIX)/share/applications/terminal9.desktop"
 	install -Dm644 shell/terminal9.bashrc "$(DESTDIR)$(PREFIX)/share/terminal9/terminal9.bashrc"
 	install -Dm644 shell/terminal9-plugins.bash "$(DESTDIR)$(PREFIX)/share/terminal9/terminal9-plugins.bash"
+	install -Dm644 shell/plugin-packages "$(DESTDIR)$(PREFIX)/share/terminal9/plugin-packages"
 	install -Dm644 shell/history.bash "$(DESTDIR)$(PREFIX)/share/terminal9/history.bash"
 	install -Dm644 shell/terminal9-plugin-shell.bash "$(DESTDIR)$(PREFIX)/share/terminal9/terminal9-plugin-shell.bash"
 	install -Dm644 shell/terminal9_shell_logo.png "$(DESTDIR)$(PREFIX)/share/terminal9/terminal9_shell_logo.png"
