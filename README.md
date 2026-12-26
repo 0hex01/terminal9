@@ -58,7 +58,10 @@ folder, the installed plugin folder, an optional `TERMINAL9_PLUGIN_DIR`, and
 Files load alphabetically; a later directory replaces an earlier plugin with
 the same filename, and user plugins load last. Run
 `plugin /path/to/plugin.bash` to persistently copy and load it in the current
-pane. `list plugins` shows loaded plugins, and
+pane; when the file is provided by a packaged plugin it also offers to install
+the apt package so `apt upgrade` keeps it current. `adopt plugins` does the
+same for plugins already installed by file. `list plugins` shows loaded
+plugins, and
 `delete plugins` lets you select a persistent user plugin to remove. Deletion
 also removes sidecar files and plugin data declared in a cleanup manifest;
 project/system copies are not removed. Definitions already loaded remain

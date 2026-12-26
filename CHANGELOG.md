@@ -7,7 +7,10 @@
   new /usr/share/terminal9/plugin-packages registry) and offers to install
   the apt package instead of copying the file, so plugins installed through
   the plugin command are managed by dpkg and kept current by apt upgrade.
-  Declining or a failed apt install falls back to the plain file copy.
+  The file itself is still installed either way; the apt step only adds
+  package tracking. `adopt plugins` scans the user plugin dir and installs
+  the matching packages so plugins installed by file on older releases
+  become managed too.
 
 ## 3.5
 

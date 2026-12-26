@@ -104,14 +104,11 @@ plugin() {
     if [[ -n $pkg_name ]]; then
         printf 'Terminal9: %s is provided by the package %s.\n' \
             "${source_file##*/}" "$pkg_name"
-        read -r -p 'Install it with apt so `apt upgrade` keeps it current? [Y/n] ' answer
+        read -r -p 'Also install that package via apt so `apt upgrade` keeps it current? [Y/n] ' answer
         case $answer in
             [nN]|[nN][oO]) ;;
-            *) if sudo apt-get install -y "$pkg_name"; then
-                   printf 'Installed %s; its loader is placed by the package.\n' "$pkg_name"
-                   return 0
-               fi
-               printf 'Terminal9: apt install failed; falling back to file install.\n' >&2 ;;
+            *) sudo apt-get install -y "$pkg_name" ||
+                   printf 'Terminal9: apt install failed; installing the file only.\n' >&2 ;;
         esac
     fi
 
@@ -225,6 +222,43 @@ list() {
         esac
         printf '%d. %s [%s]\n' "$index" "$file" "$status"
     done
+}
+
+adopt() {
+    local plugins_dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
+    local registry=${TERMINAL9_RESOURCE_ROOT:-/usr/share/terminal9}/plugin-packages
+    local pattern pkg_name loader base
+    local -a to_install=()
+    if [[ $# != 1 || $1 != plugins ]]; then
+        printf 'Usage: adopt plugins\n' >&2
+        return 2
+    fi
+    if [[ ! -d $plugins_dir || ! -r $registry || -L $registry ]]; then
+        printf 'No unpackaged plugins found.\n'
+        return 0
+    fi
+    for loader in "$plugins_dir"/*.bash; do
+        [[ -f $loader && ! -L $loader ]] || continue
+        base=${loader##*/}
+        pkg_name=
+        while IFS=$' \t' read -r pattern pkg_name _; do
+            [[ -n $pattern && $pattern != \#* && -n $pkg_name ]] || continue
+            [[ $base == $pattern ]] && break
+            pkg_name=
+        done < "$registry"
+        [[ -n $pkg_name ]] || continue
+        if [[ $(dpkg-query -W -f='${Status}' "$pkg_name" 2>/dev/null) == 'install ok installed' ]]; then
+            printf '%s: already managed by %s\n' "$base" "$pkg_name"
+            continue
+        fi
+        [[ " ${to_install[*]} " == *" $pkg_name "* ]] || to_install+=("$pkg_name")
+        printf '%s: managed by %s after install\n' "$base" "$pkg_name"
+    done
+    if (( ${#to_install[@]} == 0 )); then
+        printf 'No unpackaged plugins found.\n'
+        return 0
+    fi
+    sudo apt-get install -y "${to_install[@]}"
 }
 
 _terminal9_plugin_safe_leaf() {
