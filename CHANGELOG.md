@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 3.9
+
+- Startup splash logo replaced with the new Terminal9 mark.
+
 ## 3.8
 
 - Pane commands and shell helpers that take arguments now print real-world

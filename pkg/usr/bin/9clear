@@ -22,7 +22,7 @@ args = commands.get(name)
 if args is None:
     sys.exit(name + " is not a Terminal9 pane command.")
 if len(sys.argv) == 2 and sys.argv[1] in ("-V", "--version"):
-    print(name + " (Terminal9 3.8)")
+    print(name + " (Terminal9 3.9)")
     sys.exit(0)
 action = sys.argv[1] if len(sys.argv) == 2 else ""
 if len(sys.argv) > 2 or action not in args:

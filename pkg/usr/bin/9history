@@ -12,7 +12,7 @@ import sys
 import termios
 
 if sys.argv[1:] in (["--version"], ["-V"]):
-    print("9history (Terminal9 3.8)")
+    print("9history (Terminal9 3.9)")
     raise SystemExit(0)
 
 if os.environ.get("TERMINAL9_RAM_SESSION") == "1":
