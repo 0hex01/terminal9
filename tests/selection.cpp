@@ -1,5 +1,6 @@
 #define main terminal9_application_main
 #include "../terminal9.cpp"
+#include "../terminal9-prefs.cpp"
 #undef main
 
 #include <cstring>

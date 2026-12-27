@@ -7,8 +7,8 @@ PREFIX   ?= /usr/local
 BLSH_ARCHIVE = shell/ble-0.4.0-devel3-2.tar.xz
 BLSH_PATCH = shell/blesh-terminal9.patch
 
-terminal9: terminal9.cpp history_crypto.hpp history_store.hpp plugins/terminal9-native-plugin.h | shell/blesh/ble.sh
-	$(CXX) $(CXXFLAGS) -o $@ $< $(LDLIBS)
+terminal9: terminal9.cpp terminal9-prefs.cpp terminal9-settings.h history_crypto.hpp history_store.hpp plugins/terminal9-native-plugin.h | shell/blesh/ble.sh
+	$(CXX) $(CXXFLAGS) -o $@ terminal9.cpp terminal9-prefs.cpp $(LDLIBS)
 
 native-example-plugin: plugins/native-example.so
 
@@ -104,7 +104,7 @@ package: network/enter
 	rm -f "$(CURDIR)/guest-payload.tar.gz"
 	dpkg-deb --root-owner-group --build pkg .
 
-tests/selection: tests/selection.cpp terminal9.cpp history_crypto.hpp history_store.hpp plugins/terminal9-native-plugin.h
+tests/selection: tests/selection.cpp terminal9.cpp terminal9-prefs.cpp terminal9-settings.h history_crypto.hpp history_store.hpp plugins/terminal9-native-plugin.h
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LDLIBS)
 
 tests/native-plugin-abi: tests/native_plugin_abi.cpp plugins/terminal9-native-plugin.h
