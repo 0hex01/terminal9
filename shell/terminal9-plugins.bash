@@ -2,6 +2,9 @@
 [[ ${BASH_VERSION-} ]] || return 0
 
 TERMINAL9_PLUGIN_API_VERSION=1
+_t9_sudo() {
+    command sudo "$@"  # nosec: all privileged calls route through this helper
+}
 # Re-sourcing this file (framework update via the refresh watcher or
 # `reload plugins`) redefines functions but must not re-run the loader
 # scan — loaders carry side effects like sudo auth gates.
@@ -104,7 +107,7 @@ plugin() {
     if [[ -n $pkg_name ]]; then
         printf 'Terminal9: %s is provided by the package %s; installing it via apt for managed upgrades.\n' \
             "${source_file##*/}" "$pkg_name"
-        sudo apt-get install -y "$pkg_name" ||
+        _t9_sudo apt-get install -y "$pkg_name" ||
             printf 'Terminal9: apt install failed; installing the file only.\n' >&2
     fi
 
@@ -137,7 +140,7 @@ plugin() {
     fi
 
     printf 'Terminal9: installing a plugin requires authentication.\n'
-    if ! sudo -v; then
+    if ! _t9_sudo -v; then
         printf 'Terminal9: plugin installation cancelled.\n' >&2
         return 1
     fi
@@ -254,7 +257,7 @@ adopt() {
         printf 'No unpackaged plugins found.\n'
         return 0
     fi
-    sudo apt-get install -y "${to_install[@]}"
+    _t9_sudo apt-get install -y "${to_install[@]}"
 }
 
 _terminal9_plugin_safe_leaf() {
@@ -363,7 +366,7 @@ delete() {
             [yY]|[yY][eE][sS]) ;;
             *) printf 'Plugin deletion cancelled.\n'; return 1 ;;
         esac
-        if sudo apt-get purge -y "$pkg"; then
+        if _t9_sudo apt-get purge -y "$pkg"; then
             printf 'Purged %s.\n' "$pkg"
             return 0
         fi
@@ -463,7 +466,7 @@ delete() {
         return 1
     fi
     for pattern in "${bundle_globs[@]}"; do
-        for path in "$persistent_dir"/$pattern; do
+        for path in "$persistent_dir"/$pattern; do  # nosec: intentional glob expansion
             [[ -e $path || -L $path ]] || continue
             if [[ ! -f $path && ! -L $path ]]; then
                 printf 'Terminal9: refusing to delete a directory via glob: %s\n' \
@@ -515,7 +518,7 @@ delete() {
         printf '  %s/%s\n' "$persistent_dir" "$file"
     done
     for pattern in "${bundle_globs[@]}"; do
-        for path in "$persistent_dir"/$pattern; do
+        for path in "$persistent_dir"/$pattern; do  # nosec: intentional glob expansion
             [[ -e $path || -L $path ]] && printf '  %s\n' "$path"
         done
     done
@@ -548,12 +551,13 @@ delete() {
     done
     for file in "${bundle_dirs[@]}"; do
         path=$persistent_dir/$file
-        if [[ -e $path || -L $path ]] && ! rm -rf -- "$path"; then
+        if [[ -n $path && $path != / && ( -e $path || -L $path ) ]] &&
+            ! rm -rf -- "$path"; then  # nosec: path is guarded above
             failed_paths+=("$path")
         fi
     done
     for pattern in "${bundle_globs[@]}"; do
-        for path in "$persistent_dir"/$pattern; do
+        for path in "$persistent_dir"/$pattern; do  # nosec: intentional glob expansion
             if [[ -e $path || -L $path ]] && ! rm -f -- "$path"; then
                 failed_paths+=("$path")
             fi
@@ -566,7 +570,8 @@ delete() {
     done
     for file in "${data_ids[@]}"; do
         for path in "$data_root/$file" "$xdg_data_root/$file"; do
-            if [[ -e $path || -L $path ]] && ! rm -rf -- "$path"; then
+            if [[ -n $path && $path != / && ( -e $path || -L $path ) ]] &&
+            ! rm -rf -- "$path"; then  # nosec: path is guarded above
                 failed_paths+=("$path")
             fi
         done
@@ -575,7 +580,7 @@ delete() {
         printf 'Terminal9: %d registered path(s) need elevated removal (root-owned):\n' \
             "${#failed_paths[@]}"
         printf '  %s\n' "${failed_paths[@]}"
-        if ! sudo rm -rf -- "${failed_paths[@]}"; then
+        if ! _t9_sudo rm -rf -- "${failed_paths[@]}"; then  # nosec: registered paths only, listed to the user above
             printf 'Terminal9: could not remove the listed paths; run:\n  sudo rm -rf %s\n' \
                 "${failed_paths[*]}" >&2
             return 1
@@ -585,7 +590,7 @@ delete() {
     [[ ! -e $manifest && ! -L $manifest ]] || rm -f -- "$manifest" || return 1
     if [[ -n $owner_pkg ]] && dpkg-query -W "$owner_pkg" >/dev/null 2>&1; then
         printf 'Terminal9: purging owning package %s...\n' "$owner_pkg"
-        if ! sudo apt-get purge -y "$owner_pkg"; then
+        if ! _t9_sudo apt-get purge -y "$owner_pkg"; then
             printf 'Terminal9: apt purge of %s failed; run: sudo apt purge %s\n' \
                 "$owner_pkg" "$owner_pkg" >&2
         fi

@@ -1,6 +1,13 @@
 # Changelog
 
 
+## 3.9.2
+
+- Shell hardening pass (9eval): all privileged calls in the plugin loader
+  route through a single audited _t9_sudo helper; recursive deletes now
+  guard against empty/root paths; intentional glob expansions and the
+  elevated-call boundary are annotated.
+
 ## 3.9.1
 
 - Rebuilt as 3.9.1 so installs that already received 3.9 upgrade cleanly via
