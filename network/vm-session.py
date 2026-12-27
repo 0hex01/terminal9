@@ -570,7 +570,8 @@ def prepare_base(target_dir, gui=False):
         ready = False
         deadline = time.monotonic() + (1800 if gui else 600)
         try:
-            assert process.stdout is not None
+            if process.stdout is None:
+                raise RuntimeError("qemu stdout pipe missing")
             selector = selectors.DefaultSelector()
             selector.register(process.stdout, selectors.EVENT_READ)
             while process.poll() is None and time.monotonic() < deadline:
