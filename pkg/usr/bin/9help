@@ -6,7 +6,7 @@ set -u
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/shortcuts.conf"
 
 if [ "${1-}" = "--version" ] || [ "${1-}" = "-V" ]; then
-    echo "9help (Terminal9 3.9.4)"
+    echo "9help (Terminal9 3.9.5)"
     exit 0
 fi
 
@@ -176,15 +176,6 @@ Commands
   9signed-off        Disable helper hash verification (sudo; high risk)
   9signed-status     Show whether signed-artifact enforcement is enabled
 
-Container panes (with the 9container plugin and podman installed)
-  9container           Pick a distro image from the menu
-  9container <image>   Open a window running <image> (alpine, ubi9, ...)
-  9container <i> <dir> Also bind-mount <dir> at /work inside the container
-  9container --private <image>   Open an unlogged private container window
-  9container pull      Prefetch the menu's images with podman
-  9container ls        List running 9container windows
-  Inside the container the usual 9* commands (9private, 9clear, 9save,
-  9open, 9delete, 9netns, 9vm*, 9sandbox-net) still reach the host pane.
 
   terminal9          Launch Terminal9
   terminal9 --version   Show the installed Terminal9 version

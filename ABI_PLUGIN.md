@@ -75,6 +75,64 @@ first line of a Bash launcher to rerun its installer on every authenticated
 launcher matches the installed copy. Make the installer safe to repeat.
 Recreating a deleted launcher also reloads it in the current pane.
 
+### Extending `9help` (optional)
+
+Two ways for a plugin to add its commands to `9help` output, with different
+visibility:
+
+- **A `<name>.9help` fragment** installed next to the launcher is printed by
+  the stock `9help` script for every pane — whether or not the plugin is
+  loaded there. Good for always-on documentation.
+- **A registered help section** prints only in panes where the plugin has
+  been loaded. This is the convention used by 9lab, ssh, putty and
+  clientweb; register it inside your load command:
+
+```bash
+_myplugin_help_section() {
+    printf '\n'
+    printf '%s\n' "My Plugin (myplugin)"
+    cat <<'HELP'
+  mycmd <arg>       Do the thing — e.g. mycmd --fast target
+HELP
+}
+
+myplugin() {          # bare `myplugin` loads the plugin in this pane
+    case " ${TERMINAL9_9HELP_SECTIONS[*]-} " in
+        *" _myplugin_help_section "*) ;;
+        *) TERMINAL9_9HELP_SECTIONS+=(_myplugin_help_section) ;;
+    esac
+    if ! declare -F 9help >/dev/null; then
+        9help() {
+            command 9help "$@" || return $?
+            local fn
+            for fn in "${TERMINAL9_9HELP_SECTIONS[@]}"; do
+                declare -F "$fn" >/dev/null && "$fn"
+            done
+        }
+    fi
+    printf 'myplugin loaded\n'
+}
+```
+
+Rules of the convention:
+
+- `TERMINAL9_9HELP_SECTIONS` is a pane-local Bash array of *function names*.
+  Every pane starts empty; no export needed — pane shells inherit it only if
+  the parent pane already set it.
+- Registration is idempotent: always dedup-check before appending so a
+  reload (`plugin` reinstall, re-source) never lists the section twice.
+- Exactly one plugin defines the shared `9help()` dispatcher — the first to
+  load wraps the real `9help`, runs it via `command`, then calls every
+  registered section function in array order. Guard with `declare -F 9help`
+  so later plugins reuse it; the wrapper must survive plugin reloads.
+- Section functions must exist (and be safe to call) in any pane where the
+  name is registered; have them `return 0` quietly when their sidecars are
+  missing.
+- A plugin that gates its commands behind a load step (9lab-style:
+  `_myplugin` refuses with "Run myplugin first to load the plugin in this
+  pane") should use sections, not `.9help` fragments — the fragment would
+  advertise commands that refuse to run.
+
 ### Step 4 (optional): cleanup manifest
 
 If your plugin installs sidecars — a `.so`, resource directories, saved data —

@@ -1,6 +1,13 @@
 # Changelog
 
 
+## 3.9.5
+
+- 9help no longer hardcodes the 9container command list: plugin help now
+  appends only while the plugin is loaded in the pane, via the
+  TERMINAL9_9HELP_SECTIONS dispatcher convention documented in
+  ABI_PLUGIN.md (the same mechanism 9lab, ssh, putty and clientweb use).
+
 ## 3.9.4
 
 - 9help documents the 9container plugin commands and now prints *.9help
