@@ -49,5 +49,8 @@ password = bytearray(entry.get_text().encode())
 entry.set_text("")
 if not password:
     sys.exit(1)
-os.write(1, bytes(password) + b"\n")
+try:
+    os.write(1, bytes(password) + b"\n")
+except OSError as exc:
+    print(f"askpass: could not send the password: {exc}", file=sys.stderr)
 password[:] = b"\0" * len(password)

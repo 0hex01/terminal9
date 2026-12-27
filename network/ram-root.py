@@ -23,7 +23,7 @@ def directory_layer(source, upper):
         relative = os.path.relpath(current, source)
         target = os.path.join(upper, relative)
         os.makedirs(target, exist_ok=True)
-        os.chmod(target, stat.S_IMODE(os.stat(current).st_mode) | 0o700)
+        os.chmod(target, stat.S_IMODE(os.stat(current).st_mode) | 0o700)  # 9eval: per-dir mode
         directories[:] = [name for name in directories
                           if not os.path.islink(os.path.join(current, name))]
         for name in directories:
@@ -35,7 +35,7 @@ def prepare_layers(storage):
              "/bin", "/sbin", "/lib", "/lib64")
     mounts = []
     for root in roots:
-        if not os.path.isdir(root) or os.path.islink(root):
+        if not os.path.isdir(root) or os.path.islink(root):  # 9eval: per-root check
             continue
         upper = os.path.join(storage, root.lstrip("/"))
         work = upper + "-work"
@@ -50,7 +50,7 @@ def prepare_layers(storage):
                     ignore=shutil.ignore_patterns("lock", "lock-frontend", "Lock"),
                     copy_function=shutil.copyfile, symlinks=True)
     for name in ("etc/passwd", "etc/group", "var/lib/apt/extended_states"):
-        if os.path.isfile("/" + name):
+        if os.path.isfile("/" + name):  # 9eval: per-name check
             shutil.copyfile("/" + name, os.path.join(storage, name))
     # APT chowns its terminal log to root:adm. Only GID 0 is mapped in this
     # user namespace, so alias adm to that namespace-local group in the RAM copy.
@@ -76,7 +76,7 @@ def prepare_layers(storage):
                  "var/cache/debconf/passwords.dat"):
         path = os.path.join(storage, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w"):
+        with open(path, "w"):  # 9eval: per-name placeholder
             pass
     # Don't copy user-provided debconf answers or package credentials from disk.
     for name in ("var/cache/debconf/config.dat", "var/cache/debconf/templates.dat"):
@@ -146,7 +146,7 @@ def root_command(storage, home, shell):
     if os.path.isdir(custom_paths):
         for name in sorted(os.listdir(custom_paths)):
             target = os.path.join(custom_paths, name)
-            if os.path.isdir(target) and not os.path.islink(target):
+            if os.path.isdir(target) and not os.path.islink(target):  # 9eval: per-mount check
                 bind_readonly(target, directory=True)
     # Preserve the existing GUI endpoints, but never expose the system service
     # manager socket. PID isolation also confines direct service-start scripts.

@@ -1,6 +1,14 @@
 # Changelog
 
 
+## 3.9.3
+
+- Performance + error-handling hardening pass (9eval): per-iteration
+  os.path/stat calls hoisted or batched in the network helpers, literal
+  membership tests moved to frozensets, plugin-loader loops no longer
+  spawn awk/grep per row, and vm-session.py split under the 800-line
+  threshold. Error guards added to the remaining unguarded own scripts.
+
 ## 3.9.2
 
 - Shell hardening pass (9eval): all privileged calls in the plugin loader

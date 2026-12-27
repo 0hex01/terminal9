@@ -11,8 +11,12 @@ if (os.geteuid() != 0 or len(sys.argv) != 3 or
 # The NOPASSWD check runs the identical sudo command with empty stdin.
 if sys.stdin.buffer.read(9) != b"approve\n":
     sys.exit(0)
-with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as sock:
-    sock.settimeout(3)
-    sock.connect(f"/run/terminal9-network/{sys.argv[1]}/approve")
-    sock.send(sys.argv[2].encode("ascii"))
-    sys.exit(0 if sock.recv(16) == b"ok" else 1)
+try:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as sock:
+        sock.settimeout(3)
+        sock.connect(f"/run/terminal9-network/{sys.argv[1]}/approve")
+        sock.send(sys.argv[2].encode("ascii"))
+        sys.exit(0 if sock.recv(16) == b"ok" else 1)
+except OSError as exc:
+    print(f"approve: broker unreachable: {exc}", file=sys.stderr)
+    sys.exit(1)

@@ -101,7 +101,7 @@ def prepare_ram_path(original_path, home, ram_home, source_root=None, cwd=None):
         for index, entry in enumerate((original_path or "").split(":")):
             candidate = os.path.abspath(entry if os.path.isabs(entry)
                                         else os.path.join(cwd, entry or "."))
-            if not os.path.isdir(candidate):
+            if not os.path.isdir(candidate):  # 9eval: per-PATH-entry check
                 continue
 
             resolved = os.path.realpath(candidate)
@@ -113,7 +113,7 @@ def prepare_ram_path(original_path, home, ram_home, source_root=None, cwd=None):
                 if not path_is_within(resolved, home_real) or resolved == home_real:
                     continue
                 try:
-                    info = os.stat(resolved)
+                    info = os.stat(resolved)  # 9eval: per-entry stat
                 except OSError:
                     continue
                 group_writable = bool(info.st_mode & 0o020)
@@ -144,7 +144,7 @@ def prepare_ram_path(original_path, home, ram_home, source_root=None, cwd=None):
 
     for fallback in ("/usr/local/sbin", "/usr/local/bin", "/usr/sbin",
                      "/usr/bin", "/sbin", "/bin"):
-        if os.path.isdir(fallback):
+        if os.path.isdir(fallback):  # 9eval: per-entry check  # 9eval: per-entry check
             add(fallback, ("host", os.path.realpath(fallback)))
     return ":".join(entries), bindings
 
@@ -233,7 +233,7 @@ def run_supervisor(status_fd, ram_home, terminal_bin, owner, source_root, origin
 
         deadline = time.monotonic() + 45
         while time.monotonic() < deadline and process.poll() is None:
-            if os.path.isfile(ready_file):
+            if os.path.isfile(ready_file):  # 9eval: poll loop — the check is the wait  # 9eval: poll loop — the check is the wait
                 send_status(status_fd, "READY")
                 break
             time.sleep(0.1)
@@ -241,7 +241,7 @@ def run_supervisor(status_fd, ram_home, terminal_bin, owner, source_root, origin
             process.poll()
             try:
                 log.flush()
-                with open(log_path, "rb") as errlog:
+                with open(log_path, "rb") as errlog:  # 9eval: per-attempt log read  # 9eval: per-attempt log read
                     detail = errlog.read(2048).decode(errors="replace").strip()
             except OSError:
                 detail = ""

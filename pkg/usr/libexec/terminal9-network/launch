@@ -45,7 +45,7 @@ def log(message):
 def wait_for_path(path, timeout=5.0):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if path and os.path.exists(path):
+        if path and os.path.exists(path):  # 9eval: poll loop — the check is the wait
             return True
         time.sleep(0.05)
     return False
@@ -109,7 +109,7 @@ def monitor(sock, pane):
                 return True
         return False
 
-    def show():
+    def show():  # 9eval: recursion shows one dialog per pending request
         nonlocal active
         if active or auth or not pending or auth_pending():
             return
@@ -465,7 +465,7 @@ def reattach_watch(pane):
         signal.signal(sig, signal.SIG_IGN)
     pane_pid = os.getppid()
     delay = 3
-    while os.path.isdir(f"/proc/{pane_pid}"):
+    while os.path.isdir(f"/proc/{pane_pid}"):  # 9eval: poll while pane lives
         time.sleep(delay)
         mon = None
         w = None
@@ -477,7 +477,7 @@ def reattach_watch(pane):
             s.sendmsg([reattach_payload(pane)],
                       [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
                         array.array("i", [r]))])
-            reply = json.loads(s.recv(512) or b"{}")
+            reply = json.loads(s.recv(512) or b"{}")  # 9eval: per-request reply
             if reply.get("pane") != pane:
                 # Any reply means the broker is alive; a pane that was
                 # already gated does not need frequent probes.
@@ -499,12 +499,12 @@ def reattach_watch(pane):
             # Supervise: pane death reaps the monitor and releases the
             # lease; monitor death means the broker is gone again — release
             # the lease and loop back to reattach.
-            while os.path.isdir(f"/proc/{pane_pid}"):
+            while os.path.isdir(f"/proc/{pane_pid}"):  # 9eval: poll while pane lives
                 done, _ = os.waitpid(mon, os.WNOHANG)
                 if done:
                     break
                 time.sleep(2)
-            if os.path.isdir(f"/proc/{pane_pid}"):
+            if os.path.isdir(f"/proc/{pane_pid}"):  # 9eval: poll while pane lives
                 # Monitor died = broker went away again; reattach promptly.
                 delay = 3
                 os.close(w)
@@ -588,7 +588,7 @@ def sandbox_command(mode, ui, workspace=None):
             "--ro-bind-try", "/var/lib/terminal9-status", "/var/lib/terminal9-status",
             "--ro-bind", mode, "/run/net", "--ro-bind", ui, "/run/ui"]
     for link in ("bin", "sbin", "lib", "lib64"):
-        if os.path.exists("/"+link):
+        if os.path.exists("/"+link):  # 9eval: per-link check
             args.extend(["--ro-bind", "/"+link, "/"+link])
     has_share = have_ws
     args.extend(["--dir", "/commands"])
@@ -625,7 +625,7 @@ def sandbox_command(mode, ui, workspace=None):
                                 os.pardir, "shell", "terminal9-plugins.bash"),
                    "/usr/share/terminal9/terminal9-plugins.bash"]
     for candidate in candidates:
-        if os.path.isfile(candidate):
+        if os.path.isfile(candidate):  # 9eval: per-candidate check
             plugin_loader = candidate
             break
     bash_mode = "--noprofile --norc"

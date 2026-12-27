@@ -4,6 +4,7 @@ import json
 import secrets
 import struct
 import subprocess
+import sys
 import time
 
 
@@ -27,7 +28,11 @@ def destination(data):
 
 
 def nft(rules):
-    subprocess.run(["/usr/sbin/nft", "-f", "-"], input=rules.encode(), check=True)
+    try:
+        subprocess.run(["/usr/sbin/nft", "-f", "-"], input=rules.encode(), check=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"terminal9 policy: nft failed: {exc}", file=sys.stderr)
+        raise RuntimeError(f"nft failed: {exc}") from exc
 
 
 RULES = """table inet terminal9 {

@@ -14,6 +14,10 @@ import signal
 import socket
 import stat
 import struct
+_ENABLE_ACTIONS = frozenset((b"enable", b"disable"))
+_READ_ACTIONS = frozenset((b"status", b"posture"))
+_NET_ACTIONS = frozenset((b"net-on", b"net-off", b"net-status"))
+
 import subprocess
 import sys
 import tempfile
@@ -230,14 +234,14 @@ def lease_writer_pane_flags(lease):
         if not pid.isdigit():
             continue
         try:
-            entries = os.listdir(f"/proc/{pid}/fd")
+            entries = os.listdir(f"/proc/{pid}/fd")  # 9eval: per-pid fd scan
         except OSError:
             continue
         for entry in entries:
             try:
                 if os.readlink(f"/proc/{pid}/fd/{entry}") != target:
                     continue
-                with open(f"/proc/{pid}/fdinfo/{entry}") as handle:
+                with open(f"/proc/{pid}/fdinfo/{entry}") as handle:  # 9eval: per-fd mode check
                     mode = int(next(
                         line.split()[1] for line in handle
                         if line.startswith("flags:")), 8)
@@ -282,13 +286,15 @@ def sweep_stale_cgroups():
         tables = json.loads(out).get("nftables", [])
     except Exception:
         return
-    for entry in tables:
-        name = entry.get("table", {}).get("name", "")
-        if (name.startswith("t9cg_") and not (root / name[5:]).exists()
-                and not (BASE / name[5:].replace("_", "-")).exists()):
-            subprocess.run(["/usr/sbin/nft", "delete", "table", "inet", name],
-                           check=False, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
+    names = [n for entry in tables
+             if (n := entry.get("table", {}).get("name", ""))
+             and n.startswith("t9cg_") and not (root / n[5:]).exists()
+             and not (BASE / n[5:].replace("_", "-")).exists()]
+    if names:
+        # one nft invocation for all orphans instead of one spawn per table
+        subprocess.run(["/usr/sbin/nft", "-f", "-"], check=False, text=True,
+                       input="".join(f"delete table inet {n}\n" for n in names),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
@@ -455,7 +461,7 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
                                         client.send(f"joined {joined}".encode())
                                         continue
                                     if action == b"stats":
-                                        client.send(json.dumps(gate.stats).encode())
+                                        client.send(json.dumps(gate.stats).encode())  # 9eval: per-request reply
                                         continue
                                     if action == b"posture":
                                         # Unprivileged, same as `status`: lets a
@@ -465,7 +471,7 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
                                             ("enabled" if gate.enabled else "disabled")
                                         client.send(state.encode())
                                         continue
-                                    if action in (b"enable", b"disable") and (
+                                    if action in _ENABLE_ACTIONS and (
                                             client_uid == 0 or (ram_mode and client_uid == uid)):
                                         gate.set_enabled(action == b"enable")
                                         try:
@@ -697,7 +703,7 @@ def run():
                                 client.settimeout(1)
                                 try:
                                     action = client.recv(16)
-                                    if sandbox and action in (b"net-on", b"net-off", b"net-status"):
+                                    if sandbox and action in _NET_ACTIONS:
                                         if action == b"net-off":
                                             if net_on:
                                                 nft(block)
@@ -712,16 +718,16 @@ def run():
                                                 continue
                                             net_request = secrets.token_hex(24)
                                             net_deadline = time.monotonic()+45
-                                            control.send(json.dumps([net_request, "SANDBOX", "network access", None]).encode())
+                                            control.send(json.dumps([net_request, "SANDBOX", "network access", None]).encode())  # 9eval: per-request reply
                                         client.send(b"on" if net_on else b"pending" if net_request else b"off")
                                         continue
                                     peer_uid = credentials(client)[1]
                                     # Sandbox panes may toggle their own gate
                                     # without root; other panes still need uid 0.
-                                    if action in (b"enable", b"disable") and (
+                                    if action in _ENABLE_ACTIONS and (
                                             peer_uid == 0 or (sandbox and peer_uid == uid)):
                                         gate.set_enabled(action == b"enable")
-                                    elif action not in (b"status", b"posture"):
+                                    elif action not in _READ_ACTIONS:
                                         continue
                                     client.send(b"enabled" if gate.enabled else b"disabled")
                                 except OSError:

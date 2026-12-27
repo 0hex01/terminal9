@@ -48,6 +48,7 @@ install: terminal9
 	install -Dm755 network/ram-session.py "$(DESTDIR)/usr/libexec/terminal9-network/ram-session"
 	install -Dm755 network/ram-root.py "$(DESTDIR)/usr/libexec/terminal9-network/ram-root"
 	install -Dm755 network/vm-session.py "$(DESTDIR)/usr/libexec/terminal9-network/vm-session"
+	install -Dm644 network/vm_provision.py "$(DESTDIR)/usr/libexec/terminal9-network/vm_provision.py"
 	install -Dm755 network/vm-key-helper.py "$(DESTDIR)/usr/libexec/terminal9-network/vm-key-helper"
 	install -Dm755 network/vm-state-crypt.py "$(DESTDIR)/usr/libexec/terminal9-network/vm-state-crypt"
 	install -Dm755 network/session-auth.py "$(DESTDIR)/usr/libexec/terminal9-network/session-auth"
@@ -75,6 +76,7 @@ package: network/enter
 	install -Dm755 network/9apt "$(CURDIR)/pkg/usr/libexec/terminal9-network/9apt"
 	install -Dm755 network/terminal9-block "$(CURDIR)/pkg/usr/libexec/terminal9-network/terminal9-block"
 	for name in broker launch approve askpass; do install -Dm755 network/$$name.py "$(CURDIR)/pkg/usr/libexec/terminal9-network/$$name"; done
+	install -Dm644 network/vm_provision.py "$(CURDIR)/pkg/usr/libexec/terminal9-network/vm_provision.py"
 	install -Dm644 network/policy.py "$(CURDIR)/pkg/usr/libexec/terminal9-network/policy.py"
 	install -Dm755 network/enter "$(CURDIR)/pkg/usr/libexec/terminal9-network/enter"
 	# Vendored fallbacks for hosts without the distro packages (e.g. Kodachi
@@ -139,6 +141,7 @@ install-network: network/enter
 	install -m755 -o root -g root network/ram-session.py /usr/libexec/terminal9-network/ram-session
 	install -m755 -o root -g root network/ram-root.py /usr/libexec/terminal9-network/ram-root
 	install -m755 -o root -g root network/vm-session.py /usr/libexec/terminal9-network/vm-session
+	install -m644 -o root -g root network/vm_provision.py /usr/libexec/terminal9-network/vm_provision.py
 	install -m755 -o root -g root network/vm-key-helper.py /usr/libexec/terminal9-network/vm-key-helper
 	install -m755 -o root -g root network/vm-state-crypt.py /usr/libexec/terminal9-network/vm-state-crypt
 	install -m755 -o root -g root network/session-auth.py /usr/libexec/terminal9-network/session-auth

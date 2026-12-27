@@ -1,3 +1,4 @@
+# usage: sourced by Terminal9's interactive Bash rc
 # Loaded only by Terminal9's interactive Bash rc. Nothing privileged opens a
 # pathname supplied by the shell, reads a user's history, or runs Terminal9.
 _terminal9_history_key() {
