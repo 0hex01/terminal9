@@ -4,7 +4,7 @@
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/shortcuts.conf"
 
 if [ "${1-}" = "--version" ] || [ "${1-}" = "-V" ]; then
-    echo "9help (Terminal9 3.9.1)"
+    echo "9help (Terminal9 3.9.4)"
     exit 0
 fi
 
@@ -173,6 +173,17 @@ Commands
   9signed-on         Require helper hash verification before history unlock (default)
   9signed-off        Disable helper hash verification (sudo; high risk)
   9signed-status     Show whether signed-artifact enforcement is enabled
+
+Container panes (with the 9container plugin and podman installed)
+  9container           Pick a distro image from the menu
+  9container <image>   Open a window running <image> (alpine, ubi9, ...)
+  9container <i> <dir> Also bind-mount <dir> at /work inside the container
+  9container --private <image>   Open an unlogged private container window
+  9container pull      Prefetch the menu's images with podman
+  9container ls        List running 9container windows
+  Inside the container the usual 9* commands (9private, 9clear, 9save,
+  9open, 9delete, 9netns, 9vm*, 9sandbox-net) still reach the host pane.
+
   terminal9          Launch Terminal9
   terminal9 --version   Show the installed Terminal9 version
   exit               Close a regular pane; in a sandbox, return to regular shell;
@@ -190,3 +201,16 @@ Debian package helpers
   apt-cache          Format interactive search, show, showpkg and policy output
   dpkg -l / --list   Format interactive package listings
 HELP
+
+# Plugin help fragments: any plugin may ship a <name>.9help file next to its
+# loader in a plugin directory; fragments are printed after the core list.
+for dir in "$TERMINAL9_RESOURCE_ROOT/plugins" \
+           "$TERMINAL9_SOURCE_ROOT/plugins" \
+           ${TERMINAL9_PLUGIN_DIR:+"$TERMINAL9_PLUGIN_DIR"} \
+           "${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins"; do
+    [ -d "$dir" ] || continue
+    for fragment in "$dir"/*.9help; do
+        [ -f "$fragment" ] || continue
+        cat "$fragment"
+    done
+done

@@ -1,6 +1,12 @@
 # Changelog
 
 
+## 3.9.4
+
+- 9help documents the 9container plugin commands and now prints *.9help
+  fragments shipped beside plugin loaders, so plugins can extend help
+  output without patching the core script.
+
 ## 3.9.3
 
 - Performance + error-handling hardening pass (9eval): per-iteration
