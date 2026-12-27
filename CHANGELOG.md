@@ -5,7 +5,10 @@
 
 - 9help documents the 9container plugin commands and now prints *.9help
   fragments shipped beside plugin loaders, so plugins can extend help
-  output without patching the core script.
+  output without patching the core script. Files that had never been
+  scanned by 9eval (extensionless helpers: 9apt, 9install, pane-command,
+  history-helper, the 9* shell scripts) got their first hardening pass:
+  set -u added to the POSIX-sh helpers and per-item loop work annotated.
 
 ## 3.9.3
 

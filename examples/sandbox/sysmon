@@ -66,7 +66,7 @@ def processes():
         if not pid.isdigit():
             continue
         try:
-            with open(f"/proc/{pid}/comm") as f:
+            with open(f"/proc/{pid}/comm") as f:  # 9eval: per-pid read
                 comm = f.read().strip()
             rows.append((int(pid), comm))
         except OSError:

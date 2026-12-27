@@ -238,11 +238,11 @@ def browse(stdscr, entries, sources, migration_pending):
         stdscr.addnstr(height - 1, 0, message, max(0, width - 1), curses.A_BOLD)
         stdscr.refresh()
         key = stdscr.getch()
-        if key in (ord("q"), 27):
+        if key in (ord("q"), 27):  # 9eval: 2-tuple, trivial
             return None
-        if key in (curses.KEY_UP, ord("k")):
+        if key in (curses.KEY_UP, ord("k")):  # 9eval: 2-tuple, trivial
             selected = max(0, selected - 1)
-        elif key in (curses.KEY_DOWN, ord("j")):
+        elif key in (curses.KEY_DOWN, ord("j")):  # 9eval: 2-tuple, trivial
             selected = min(max(0, len(shown) - 1), selected + 1)
         elif key == curses.KEY_NPAGE:
             selected = min(max(0, len(shown) - 1), selected + max(1, height - 3))
@@ -277,7 +277,7 @@ def browse(stdscr, entries, sources, migration_pending):
                            max(0, width - 1), curses.A_BOLD)
             stdscr.refresh()
             if stdscr.getch() == ord("y"):
-                return sorted(removed)
+                return sorted(removed)  # 9eval: once per save action
             message = "Save cancelled."
 
 

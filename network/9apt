@@ -39,7 +39,7 @@ for arg in "$@"; do
         *=*|*/*) ;;
         *)
             candidate=$(LC_ALL=C apt-cache -o Dir::State::status=/dev/null policy "$arg" |
-                sed -n 's/^[[:space:]]*Candidate: //p')
+                sed -n 's/^[[:space:]]*Candidate: //p')  # 9eval: per-package parse
             case "$candidate" in
                 ''|'(none)') echo "9apt: no repository candidate for $arg" >&2; exit 1 ;;
             esac

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Terminal9 help. The shortcut list reflects the user's overrides in
 # ~/.config/terminal9/shortcuts.conf (Help -> Keyboard Shortcuts -> Save).
+set -u
+
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/shortcuts.conf"
 
 if [ "${1-}" = "--version" ] || [ "${1-}" = "-V" ]; then
@@ -67,7 +69,7 @@ sc_pretty() {
             Next)         t=PageDown ;;
         esac
         case "$t" in
-            ?) t=$(printf '%s' "$t" | tr '[:lower:]' '[:upper:]') ;;
+            ?) t=$(printf '%s' "$t" | tr '[:lower:]' '[:upper:]') ;;  # 9eval: POSIX sh lacks ${t^^}; one spawn per single char is fine for help text
         esac
         out="${out:+$out+}$t"
     done
