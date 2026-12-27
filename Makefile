@@ -59,6 +59,7 @@ install: terminal9
 	install -d "$(DESTDIR)$(PREFIX)/share/terminal9/sandboxes"
 	rm -rf "$(DESTDIR)$(PREFIX)/share/terminal9/sandboxes/example"
 	cp -R examples/sandbox "$(DESTDIR)$(PREFIX)/share/terminal9/sandboxes/example"
+	find "$(DESTDIR)$(PREFIX)/share/terminal9" -name __pycache__ -type d -exec rm -rf {} +
 
 # Kodachi may have only the copies supplied by an installed Terminal9 package.
 VENDOR_DIR ?= /usr/libexec/terminal9/vendor
