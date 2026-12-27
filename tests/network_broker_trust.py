@@ -47,7 +47,9 @@ def check_cgroup_reuse():
                 assert live.exists() and (root / "pane_00000002").exists()
                 assert not stale.exists()
                 delete.assert_called_once()
-                assert delete.call_args.args[0][-1] == "t9cg_pane_00000003"
+                args, kwargs = delete.call_args
+                assert args[0] == ["/usr/sbin/nft", "-f", "-"]
+                assert "delete table inet t9cg_pane_00000003" in kwargs["input"]
             assert not pane.exists()
             (live / "occupied").unlink()
             broker.sweep_stale_cgroups()

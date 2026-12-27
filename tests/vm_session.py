@@ -20,6 +20,7 @@ SPEC = importlib.util.spec_from_file_location(
     "terminal9_vm_session", ROOT / "network" / "vm-session.py")
 vm = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(vm)
+import vm_provision
 
 config = vm.cloud_config().lower()
 assert "terminal9" in config and "nopasswd" in config
@@ -70,7 +71,7 @@ assert "9help" in config and "9help" in gui_config
 assert vm.PAUSE_TAG == "terminal9-migration-v2"
 
 test_key = "/dev/shm/terminal9-test-key"
-with patch.object(vm, "require_tool", side_effect=lambda name: f"/usr/bin/{name}"), \
+with patch.object(vm_provision, "require_tool", side_effect=lambda name: f"/usr/bin/{name}"), \
      patch.object(vm.os, "access", return_value=False):
     command = vm.qemu_base_args(
         "test-vm", "/tmp/terminal9-test.qcow2", key_file=test_key)
@@ -89,7 +90,7 @@ assert any(f"encrypt.key-secret={vm.SECRET_ID}" in arg for arg in command)
 assert "gtk" not in command
 assert "virtio-vga" not in command and "-vga" not in command
 
-with patch.object(vm, "require_tool", side_effect=lambda name: f"/usr/bin/{name}"), \
+with patch.object(vm_provision, "require_tool", side_effect=lambda name: f"/usr/bin/{name}"), \
      patch.object(vm.os, "access", return_value=False):
     gui_command = vm.qemu_base_args(
         "test-vm", "/tmp/terminal9-test.qcow2", key_file=test_key, gui=True)
@@ -100,7 +101,7 @@ assert "virtio-tablet-pci" in gui_command and "virtio-keyboard-pci" in gui_comma
 assert gui_command[gui_command.index("-vga") + 1] == "none"
 assert "virtio-vga,xres=1280,yres=800" in gui_command
 assert "name=opt/terminal9.payload,file=/tmp/t9.tgz" not in gui_command
-with patch.object(vm, "require_tool", side_effect=lambda name: f"/usr/bin/{name}"), \
+with patch.object(vm_provision, "require_tool", side_effect=lambda name: f"/usr/bin/{name}"), \
      patch.object(vm.os, "access", return_value=False):
     gui_command = vm.qemu_base_args(
         "test-vm", "/tmp/terminal9-test.qcow2", key_file=test_key, gui=True,
@@ -337,12 +338,12 @@ with tempfile.TemporaryDirectory() as directory:
     cached = Path(directory) / vm.IMAGE_NAME
     with cached.open("wb") as image:
         image.truncate(101 * 1024 * 1024)
-    with patch.object(vm, "download_verified_image",
+    with patch.object(vm_provision, "download_verified_image",
                       side_effect=AssertionError("cached image should not download")):
         assert vm.ensure_cloud_image(directory) == str(cached)
 
 with tempfile.TemporaryDirectory() as directory:
-    with patch.object(vm, "download_verified_image",
+    with patch.object(vm_provision, "download_verified_image",
                       return_value=str(Path(directory) / vm.IMAGE_NAME)) as download:
         assert vm.ensure_cloud_image(directory).endswith(vm.IMAGE_NAME)
         download.assert_called_once_with(directory)

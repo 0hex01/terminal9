@@ -21,11 +21,44 @@ import threading
 import time
 import urllib.request
 
-from vm_provision import (CONTROL_CODES, DISK_NAME, DISK_SIZE, GUEST_CONTROL,
-                          LEGACY_DISK_NAME, PAUSE_REQUEST, PAUSE_TAG, SECRET_ID,
-                          STATE_FILE, SUSPENDED_MARKER, ensure_cloud_image,
-                          guest_payload_path, prepare_base, qemu_base_args,
-                          require_tool, vm_data_dir)
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from vm_provision import (
+    cloud_config,
+    download_verified_image,
+    ensure_cloud_image,
+    fetch,
+    guest_payload_path,
+    network_config,
+    prepare_base,
+    qemu_accel,
+    qemu_base_args,
+    require_tool,
+    vm_data_dir,
+    CONTROL_CODES,
+    CONTROL_PORT,
+    CPUS,
+    DISK_NAME,
+    DISK_SIZE,
+    GUEST_CONTROL,
+    GUEST_DESKTOP_SETUP,
+    GUEST_DESKTOP_UNIT,
+    GUEST_HELP,
+    GUEST_T9_INSTALL,
+    GUI_INSTANCE_ID,
+    GUI_PREPARED_NAME,
+    IMAGE_NAME,
+    IMAGE_ROOT,
+    INSTANCE_ID,
+    LEGACY_DISK_NAME,
+    MEMORY_MB,
+    PAUSE_REQUEST,
+    PAUSE_TAG,
+    PREPARED_NAME,
+    READY_MARKER,
+    SECRET_ID,
+    STATE_FILE,
+    SUSPENDED_MARKER,
+    VENDOR_BIN)
 
 
 _PRELAUNCH_PHASES = frozenset(("prelaunch", "inmigrate"))
