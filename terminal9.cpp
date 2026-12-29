@@ -3574,6 +3574,19 @@ int main(int argc, char **argv)
             g_strcmp0(g_getenv("TERMINAL9_CLIENTWEB_PRIVATE"), "1") == 0;
     }
     bool ram_instance = argc == 2 && !strcmp(argv[1], "--ram-instance");
+    // Fresh sudo verification before the terminal loads: -k ignores any
+    // cached ticket (9passwordx does not cover app launch). Without a tty
+    // (desktop icon) the askpass GUI supplies the prompt instead.
+    if (!ram_instance && !clientweb_embed_mode && geteuid() != 0) {
+        int auth_rc;
+        if (isatty(STDIN_FILENO)) {
+            auth_rc = system("sudo -k -p 'Terminal9: launch Terminal9 (sudo password): ' -v");
+        } else {
+            setenv("SUDO_ASKPASS", "/usr/libexec/terminal9-network/askpass", 1);
+            auth_rc = system("sudo -A -k -p 'Terminal9: launch Terminal9 (sudo password): ' -v");
+        }
+        if (auth_rc != 0) return 1;
+    }
     // detach into the background: running `terminal9` opens a window and
     // immediately returns the caller's prompt. The detached child lives in
     // its own session, so the controlling terminal's signals (SIGHUP when

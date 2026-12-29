@@ -3,6 +3,9 @@
 
 ## 3.9.7
 
+- `terminal9` now requires a fresh sudo password at launch before the
+  window loads (deliberately ignores cached credentials; askpass GUI
+  used when there is no tty)
 - new `9passwordx <minutes>` command: validates the sudo password once in
   the terminal, then a detached keepalive refreshes the cached credentials
   until the time expires or the pane closes — sudo stops prompting for
