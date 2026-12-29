@@ -430,15 +430,10 @@ def _root_owned_key_helper():
 
 def unlock_vm_key():
     helper = _root_owned_key_helper()
-    askpass = _helper_path("askpass.py", "askpass")
     env = os.environ.copy()
-    env["SUDO_ASKPASS"] = askpass
-    env["TERMINAL9_ASKPASS_TITLE"] = "Unlock Terminal9 VM"
-    env["TERMINAL9_ASKPASS_NOTICE"] = (
-        "sudo releases the VM's root-owned encryption key; Terminal9 does not store your password.")
-    prompt = "Enter the password required by sudo to unlock the VM disk:"
+    prompt = "Terminal9: enter the password required by sudo to unlock the VM disk: "
     # Cached credentials (9passwordx / sudo timestamp) export directly;
-    # otherwise prompt via askpass.
+    # otherwise prompt on this pane's terminal — never a GUI helper.
     probe = subprocess.run(
         ["/usr/bin/sudo", "-n", "--", helper, "export-key"],
         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -448,7 +443,7 @@ def unlock_vm_key():
         result = probe
     else:
         result = subprocess.run(
-            ["/usr/bin/sudo", "-A", "-p", prompt, "--", helper, "export-key"],
+            ["/usr/bin/sudo", "-p", prompt, "--", helper, "export-key"],
             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, timeout=180,
         )

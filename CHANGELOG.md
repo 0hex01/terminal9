@@ -1,6 +1,20 @@
 # Changelog
 
 
+## 3.9.14
+
+- All password entry now happens on the pane's own terminal — the GTK
+  askpass helper is no longer used by the session gate (`9ram`/`9vm`/
+  `9sandbox`), the VM-disk unlock, or the sandbox network approval.
+  When no cached sudo ticket exists, sudo prompts directly on the
+  pane's tty, so `9passwordx` and sudo's shared timestamp record cover
+  every gate the same way. The network approval hands the tty's
+  foreground process group to the sudo prompt (and restores it after)
+  so a sandboxed app can't swallow the password; Ctrl+C cancels it.
+- The `askpass` helper remains installed solely for launching
+  `terminal9` without a terminal (desktop icon / launcher), where no
+  tty exists to prompt on.
+
 ## 3.9.13
 
 - `9passwordx` now dies when the last terminal9 window closes: the

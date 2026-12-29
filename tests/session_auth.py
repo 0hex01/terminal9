@@ -13,41 +13,35 @@ SPEC.loader.exec_module(auth)
 
 with patch.object(auth.os, "geteuid", return_value=1000), \
      patch.object(auth.subprocess, "run", return_value=Mock(returncode=0)) as run:
-    try:
-        auth.verify("9sandbox")
-        raise AssertionError("passwordless sudo must not count as verification")
-    except RuntimeError as exc:
-        assert "does not require a password" in str(exc)
+    auth.verify("9sandbox")
     run.assert_called_once()
     assert run.call_args.args[0] == [
-        auth.SUDO, "-n", "-k", "--", "/usr/bin/id", "-u"]
+        auth.SUDO, "-n", "--", "/usr/bin/id", "-u"]
 
 calls = [
     Mock(returncode=1),
     Mock(returncode=0, stderr=""),
-    Mock(returncode=0),
 ]
 with patch.object(auth.os, "geteuid", return_value=1000), \
      patch.object(auth.subprocess, "run", side_effect=calls) as run:
     auth.verify("9vm")
-assert run.call_count == 3
-probe, verify, clear = [call.args[0] for call in run.call_args_list]
-assert probe == [auth.SUDO, "-n", "-k", "--", "/usr/bin/id", "-u"]
-assert verify[:3] == [auth.SUDO, "-A", "-k"]
+assert run.call_count == 2
+probe, verify = [call.args[0] for call in run.call_args_list]
+assert probe == [auth.SUDO, "-n", "--", "/usr/bin/id", "-u"]
+assert verify[:2] == [auth.SUDO, "-p"]
 assert verify[-3:] == ["--", "/usr/bin/id", "-u"]
-assert verify[4].startswith("Enter the password required by sudo")
-assert run.call_args_list[1].kwargs["env"]["SUDO_ASKPASS"].endswith("/network/askpass.py")
-assert clear == [auth.SUDO, "-k"]
+assert "Terminal9:" in verify[2]
+assert "-A" not in verify
+assert "SUDO_ASKPASS" not in run.call_args_list[1].kwargs.get("env", {})
 
 with patch.object(auth.os, "geteuid", return_value=1000), \
      patch.object(auth.subprocess, "run",
-                  side_effect=[Mock(returncode=1), Mock(returncode=1, stderr="bad password"),
-                               Mock(returncode=0)]) as run:
+                  side_effect=[Mock(returncode=1), Mock(returncode=1, stderr="bad password")]) as run:
     try:
         auth.verify("9ram")
         raise AssertionError("rejected password must fail")
     except RuntimeError as exc:
         assert "password verification failed" in str(exc)
-    assert run.call_count == 3
+    assert run.call_count == 2
 
-print("PASS: protected session checks reject passwordless sudo and clear sudo timestamps")
+print("PASS: protected session checks honor cached tickets and prompt on the terminal")

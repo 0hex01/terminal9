@@ -123,25 +123,23 @@ with patch.object(vm, "_root_owned_key_helper", return_value="/usr/libexec/vm-ke
     key_file = vm.unlock_vm_key()
     assert Path(key_file).read_bytes() == b"a" * 64
     assert run.call_args_list[0].args[0] == [
-        "/usr/bin/sudo", "-n", "-k", "--", "/usr/libexec/vm-key-helper", "export-key"]
-    assert run.call_args_list[0].kwargs["stdout"] == subprocess.DEVNULL
+        "/usr/bin/sudo", "-n", "--", "/usr/libexec/vm-key-helper", "export-key"]
     unlock_call = run.call_args_list[1]
     assert unlock_call.args[0][-2:] == ["/usr/libexec/vm-key-helper", "export-key"]
-    assert unlock_call.args[0][1:3] == ["-A", "-k"]
-    assert unlock_call.kwargs["env"]["SUDO_ASKPASS"].endswith("askpass.py")
-    assert run.call_args_list[2].args[0] == ["/usr/bin/sudo", "-k"]
+    assert unlock_call.args[0][1] == "-p"
+    assert "-A" not in unlock_call.args[0]
+    assert "SUDO_ASKPASS" not in unlock_call.kwargs.get("env", {})
     vm.clear_vm_key(key_file)
-print("PASS: VM key unlock uses askpass, rejects passwordless sudo, and clears the ticket")
+print("PASS: VM key unlock prompts on the terminal and honors cached tickets")
 
 with patch.object(vm, "_root_owned_key_helper", return_value="/usr/libexec/vm-key-helper"), \
      patch.object(vm.subprocess, "run",
-                  side_effect=[Mock(returncode=0), Mock(returncode=0)]) as run:
-    try:
-        vm.unlock_vm_key()
-        raise AssertionError("passwordless sudo must not unlock VM disks")
-    except RuntimeError as exc:
-        assert "does not require a password" in str(exc)
-    assert run.call_count == 2
+                  side_effect=[Mock(returncode=0, stdout=b"b" * 64, stderr=b"")]) as run:
+    key_file = vm.unlock_vm_key()
+    assert Path(key_file).read_bytes() == b"b" * 64
+    assert run.call_count == 1
+    assert run.call_args_list[0].args[0][1] == "-n"
+    vm.clear_vm_key(key_file)
 
 with tempfile.TemporaryDirectory() as directory:
     monitor_path = str(Path(directory) / "qmp.sock")

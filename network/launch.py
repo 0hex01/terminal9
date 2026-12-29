@@ -61,7 +61,8 @@ def monitor(sock, pane):
     # it. Its death closes the broker control socket and the broker responds
     # by killing the whole pane cgroup — so ignore catchable signals and let
     # the lease/socket watches below decide when to exit.
-    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM):
+    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM,
+                signal.SIGTTIN, signal.SIGTTOU):
         signal.signal(sig, signal.SIG_IGN)
     pending = []
     active = None
@@ -139,30 +140,59 @@ def monitor(sock, pane):
                 show()
                 return
             cmd = [f"{LIB}/approve", pane, token]
-            env = dict(os.environ, SUDO_ASKPASS=f"{LIB}/askpass")
             try:
                 # Cached credentials (9passwordx / sudo timestamp) approve silently.
-                probe = subprocess.run(["/usr/bin/sudo", "-n", "--", *cmd], env=env,
+                probe = subprocess.run(["/usr/bin/sudo", "-n", "--", *cmd],
                     input=b"approve\n", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     timeout=3)
                 if probe.returncode == 0:
                     show()
                     return
-                auth = subprocess.Popen(["/usr/bin/sudo", "-A", "-p",
-                    f"Terminal9: approve {proto} {host}" + (f" port {port}" if port is not None else "")
-                    + f" for {pane} (sudo password): ",
-                    "--", *cmd], env=env, stdin=subprocess.PIPE, start_new_session=True)
-                auth.stdin.write(b"approve\n")
-                auth.stdin.close()
+                # No cached ticket: prompt on this pane's terminal, never a
+                # GUI helper. A sandboxed app may own the tty's foreground
+                # pgrp, so hand it to the sudo child for the prompt (same
+                # session, own pgrp -> tcsetpgrp) and restore the previous
+                # foreground group when it exits. stdin stays a pipe carrying
+                # the approve payload to the helper.
+                tty_fd = os.open("/dev/tty", os.O_RDWR)
+                prev_fg = os.tcgetpgrp(tty_fd)
+                def _auth_preexec():
+                    # Own pgrp (same session) so it can take the tty foreground;
+                    # undo this monitor's ignored signals so Ctrl+C cancels sudo.
+                    os.setpgid(0, 0)
+                    for sig in (signal.SIGINT, signal.SIGQUIT,
+                                signal.SIGTTIN, signal.SIGTTOU):
+                        signal.signal(sig, signal.SIG_DFL)
+                try:
+                    auth = subprocess.Popen(["/usr/bin/sudo", "-p",
+                        f"Terminal9: approve {proto} {host}" + (f" port {port}" if port is not None else "")
+                        + f" for {pane} (sudo password): ",
+                        "--", *cmd], stdin=subprocess.PIPE,
+                        preexec_fn=_auth_preexec)
+                    # Foreground the prompt; SIGCONT in case it stopped early.
+                    os.tcsetpgrp(tty_fd, auth.pid)
+                    os.killpg(auth.pid, signal.SIGCONT)
+                    auth.stdin.write(b"approve\n")
+                    auth.stdin.close()
+                except BaseException:
+                    os.tcsetpgrp(tty_fd, prev_fg)
+                    os.close(tty_fd)
+                    raise
             except (OSError, ValueError, subprocess.TimeoutExpired) as e:
                 log(f"approval error for {pane}: {e}")
                 deny(token)
                 show()
                 return
             def finished():
-                nonlocal auth
+                nonlocal auth, tty_fd, prev_fg
                 if auth.poll() is None:
                     return True
+                try:
+                    os.tcsetpgrp(tty_fd, prev_fg)
+                    os.killpg(prev_fg, signal.SIGCONT)
+                    os.close(tty_fd)
+                except OSError:
+                    pass
                 if auth.returncode:
                     deny(token)
                 auth = None
@@ -463,7 +493,8 @@ def reattach_watch(pane):
     handshake until the broker accepts it, then respawns the approval
     monitor and waits for the pane or that monitor to die.
     """
-    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM):
+    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM,
+                signal.SIGTTIN, signal.SIGTTOU):
         signal.signal(sig, signal.SIG_IGN)
     pane_pid = os.getppid()
     delay = 3

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Live VTE -> child -> packet queue -> approval -> askpass -> root verifier."""
+"""Live VTE -> child -> packet queue -> approval -> pane tty prompt -> root verifier."""
 import os
 import select
 import signal
@@ -52,10 +52,12 @@ with tempfile.TemporaryDirectory() as t:
             if action=="decline":
                 keys("Escape")
             else:
-                approve_button(w);dialog("Terminal9 network authentication")
+                approve_button(w)
                 assert not select.select([s],[],[],0)[0]
+                # The password prompt lands on the pane's terminal now.
+                xd("windowactivate","--sync",wid);settle()
                 type_text("fixture-only")
-                keys("Return" if action=="allow" else "Escape")
+                keys("Return" if action=="allow" else "ctrl+c")
             if action!="allow":
                 assert not select.select([s],[],[],.4)[0]
             else:
@@ -64,8 +66,8 @@ with tempfile.TemporaryDirectory() as t:
                 keys("ctrl+shift+o");settle();send(port)
                 dialog("Terminal9 network approval");keys("Escape")
                 assert not select.select([s],[],[],.4)[0]
-        print("PASS: actual child UDP denied before consent, Escape at both dialogs, "
-              "authenticated release, same-pane reuse and independent second pane")
+        print("PASS: actual child UDP denied before consent, Escape at the approval dialog, "
+              "tty-password release, same-pane reuse and independent second pane")
     finally:
         os.kill(pid,signal.SIGTERM)
         for s in servers: s.close()
