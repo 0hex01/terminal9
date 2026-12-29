@@ -172,6 +172,8 @@ Commands
   9sandbox-net on    Request network access in the sandbox (sudo approval)
   9sandbox-net off   Immediately block sandbox network traffic again
   9sandbox-net status   Show off, pending, or on (destination approvals apply)
+  9passwordx N       Ask for the sudo password once, then keep it cached
+                     for the next N minutes (sudo stops prompting)
   9signed-on         Require helper hash verification before history unlock (default)
   9signed-off        Disable helper hash verification (sudo; high risk)
   9signed-status     Show whether signed-artifact enforcement is enabled
