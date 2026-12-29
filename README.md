@@ -19,6 +19,7 @@ by
 The preferred method of install is adding the apt repo and installing from it directly:
 
 ```sh
+# Adds the 0hex01 repo: signing key, stable + unstable sources, apt update.
 curl -fsSL https://0hex01.github.io/0hex01-apt-repo/install.sh | sudo bash
 sudo apt install terminal9
 ```
