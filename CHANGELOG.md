@@ -2,6 +2,10 @@
 
 ## 3.9.29
 
+- ticket-watch now refreshes the shared sudo record (`sudo -n -v`) while
+  a 9passwordx deadline is armed — sudo's timestamp_timeout (~15min) is
+  shorter than typical deadlines, so the ticket used to lapse mid-window
+  and armed launches/pane sudos prompted anyway.
 - Launch gate honors the armed 9passwordx deadline: armed launches ride
   the shared ticket (`sudo -v` stays silent while it lives and prompts
   only if it lapsed); unarmed launches always re-authenticate via

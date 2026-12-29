@@ -11,6 +11,11 @@
 #     minted by sudo in other terminals too; -K on a missing record is a
 #     silent no-op and logs nothing)
 #   * an armed 9passwordx deadline expires -> sudo -K
+#   * while armed, refresh the record with `sudo -n -v` — sudo's own
+#     timestamp_timeout (~15min) is shorter than typical deadlines, so
+#     without the refresh the ticket lapsed mid-window and armed launches
+#     prompted anyway. A dead record just fails -n silently until a real
+#     prompt re-mints it.
 #
 # Note: `sudo -K` is a standalone mode — combining it as `-nK` is a usage
 # error that silently does nothing.
@@ -35,6 +40,8 @@ while :; do
                 if (( $(date +%s) >= d )); then
                     /usr/bin/sudo -K 2>/dev/null
                     rm -f "$deadline"
+                else
+                    /usr/bin/sudo -n -v 2>/dev/null
                 fi ;;
         esac
     fi
