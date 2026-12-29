@@ -41,7 +41,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.18";
+static const char *TERMINAL9_VERSION = "3.9.19";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -3155,6 +3155,155 @@ static void do_copy()
 }
 static void do_paste()      { if (GtkWidget *t = active_term()) request_paste(t, GDK_SELECTION_CLIPBOARD); }
 static void do_select_all() { if (GtkWidget *t = active_term()) vte_terminal_select_all(VTE_TERMINAL(t)); }
+
+// Plugin windows have no VTE panes; their menubar edit ops act on whatever
+// widget has focus (text view / editable), and Print emits that widget's text.
+static GtkWidget *plugin_window_focus()
+{
+    return app.window && GTK_IS_WINDOW(app.window)
+        ? gtk_window_get_focus(GTK_WINDOW(app.window)) : nullptr;
+}
+
+static void plugin_edit_copy()
+{
+    GtkWidget *w = plugin_window_focus();
+    if (w && GTK_IS_TEXT_VIEW(w))
+        gtk_text_buffer_copy_clipboard(
+            gtk_text_view_get_buffer(GTK_TEXT_VIEW(w)),
+            gtk_clipboard_get(GDK_SELECTION_CLIPBOARD));
+    else if (w && GTK_IS_EDITABLE(w))
+        gtk_editable_copy_clipboard(GTK_EDITABLE(w));
+    else
+        do_copy();
+}
+
+static void plugin_edit_paste()
+{
+    GtkWidget *w = plugin_window_focus();
+    if (w && GTK_IS_TEXT_VIEW(w)) {
+        if (gtk_text_view_get_editable(GTK_TEXT_VIEW(w)))
+            gtk_text_buffer_paste_clipboard(
+                gtk_text_view_get_buffer(GTK_TEXT_VIEW(w)),
+                gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), nullptr, TRUE);
+    } else if (w && GTK_IS_EDITABLE(w))
+        gtk_editable_paste_clipboard(GTK_EDITABLE(w));
+    else
+        do_paste();
+}
+
+static void plugin_edit_select_all()
+{
+    GtkWidget *w = plugin_window_focus();
+    if (w && GTK_IS_TEXT_VIEW(w)) {
+        GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(w));
+        GtkTextIter a, z;
+        gtk_text_buffer_get_bounds(b, &a, &z);
+        gtk_text_buffer_select_range(b, &a, &z);
+    } else if (w && GTK_IS_EDITABLE(w))
+        gtk_editable_select_region(GTK_EDITABLE(w), 0, -1);
+    else
+        do_select_all();
+}
+
+static GtkWidget *find_text_view(GtkWidget *w)
+{
+    if (w && GTK_IS_TEXT_VIEW(w)) return w;
+    if (w && GTK_IS_CONTAINER(w)) {
+        GList *kids = gtk_container_get_children(GTK_CONTAINER(w));
+        GtkWidget *found = nullptr;
+        for (GList *l = kids; l && !found; l = l->next)
+            found = find_text_view(GTK_WIDGET(l->data));
+        g_list_free(kids);
+        return found;
+    }
+    return nullptr;
+}
+
+struct PluginPrint {
+    gchar *text;
+    std::vector<int> page_tops;   // y-offset of each page's first line
+};
+
+static PangoLayout *plugin_print_layout(GtkPrintContext *ctx, const gchar *text)
+{
+    PangoLayout *layout = gtk_print_context_create_pango_layout(ctx);
+    pango_layout_set_width(layout,
+        (int)(gtk_print_context_get_width(ctx) * PANGO_SCALE));
+    pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
+    PangoFontDescription *fd =
+        pango_font_description_from_string("Monospace 10");
+    pango_layout_set_font_description(layout, fd);
+    pango_font_description_free(fd);
+    pango_layout_set_text(layout, text, -1);
+    return layout;
+}
+
+static void plugin_print_begin(GtkPrintOperation *op, GtkPrintContext *ctx,
+                               PluginPrint *pp)
+{
+    PangoLayout *layout = plugin_print_layout(ctx, pp->text);
+    const int page_h = (int)gtk_print_context_get_height(ctx);
+    int page_top = -1;
+    PangoLayoutIter *it = pango_layout_get_iter(layout);
+    do {
+        PangoRectangle r;
+        pango_layout_iter_get_line_extents(it, nullptr, &r);
+        int y = r.y / PANGO_SCALE, h = r.height / PANGO_SCALE;
+        if (h <= 0) continue;
+        if (page_top < 0 || y + h - page_top > page_h) {
+            page_top = y;
+            pp->page_tops.push_back(y);
+        }
+    } while (pango_layout_iter_next_line(it));
+    pango_layout_iter_free(it);
+    g_object_unref(layout);
+    if (pp->page_tops.empty()) pp->page_tops.push_back(0);
+    gtk_print_operation_set_n_pages(op, (gint)pp->page_tops.size());
+}
+
+static void plugin_print_draw(GtkPrintOperation *, GtkPrintContext *ctx,
+                              gint page_nr, PluginPrint *pp)
+{
+    PangoLayout *layout = plugin_print_layout(ctx, pp->text);
+    cairo_t *cr = gtk_print_context_get_cairo_context(ctx);
+    cairo_translate(cr, 0, -pp->page_tops.at((size_t)page_nr));
+    cairo_set_source_rgb(cr, 0, 0, 0);
+    pango_cairo_show_layout(cr, layout);
+    g_object_unref(layout);
+}
+
+static void plugin_print()
+{
+    GtkWidget *tv = plugin_window_focus();
+    if (!tv || !GTK_IS_TEXT_VIEW(tv))
+        tv = find_text_view(GTK_WIDGET(g_object_get_data(
+            G_OBJECT(app.window), "terminal9-native-plugin-widget")));
+    if (tv) {
+        GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));
+        GtkTextIter a, z;
+        gtk_text_buffer_get_bounds(b, &a, &z);
+        gchar *text = gtk_text_buffer_get_text(b, &a, &z, FALSE);
+        if (text && *text) {
+            auto *pp = new PluginPrint { text, {} };
+            GtkPrintOperation *op = gtk_print_operation_new();
+            gtk_print_operation_set_job_name(op, "Terminal9");
+            gtk_print_operation_set_embed_page_setup(op, TRUE);
+            gtk_print_operation_set_unit(op, GTK_UNIT_POINTS);
+            g_signal_connect(op, "begin-print",
+                             G_CALLBACK(plugin_print_begin), pp);
+            g_signal_connect(op, "draw-page",
+                             G_CALLBACK(plugin_print_draw), pp);
+            g_signal_connect_swapped(op, "end-print", G_CALLBACK(+[](
+                PluginPrint *p) { g_free(p->text); delete p; }), pp);
+            gtk_print_operation_run(op, GTK_PRINT_OPERATION_ACTION_PRINT_DIALOG,
+                                    GTK_WINDOW(app.window), nullptr);
+            g_object_unref(op);
+            return;
+        }
+        g_free(text);
+    }
+    native_show_message(app.window, "Print", "This window has nothing to print.");
+}
 // Ctrl+Shift+N: close every OTHER terminal9 window (separate processes),
 // keeping only the window this key was pressed in
 static void close_other_windows()
@@ -3379,16 +3528,34 @@ static GtkWidget *build_menubar()
         gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("New _Terminal Window",
             G_CALLBACK(new_window)));
         gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("_Print…",
+            G_CALLBACK(plugin_print)));
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
         gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("_Quit",
             G_CALLBACK(+[] {
                 if (app.window)
                     native_close_window(app.window);
             })));
-        submenu(bar, "_Edit");
+        m = submenu(bar, "_Edit");
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("_Copy",
+            G_CALLBACK(plugin_edit_copy)));
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("_Paste",
+            G_CALLBACK(plugin_edit_paste)));
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("Select _All",
+            G_CALLBACK(plugin_edit_select_all)));
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("Pre_ferences",
+            G_CALLBACK(show_prefs)));
         m = submenu(bar, "_View");
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("Zoom _In",
+            G_CALLBACK(zoom_in)));
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("Zoom _Out",
+            G_CALLBACK(zoom_out)));
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("_Normal Size",
+            G_CALLBACK(zoom_reset)));
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
         gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("_Fullscreen",
             G_CALLBACK(toggle_fullscreen)));
-        submenu(bar, "_Terminal");
         m = submenu(bar, "_Help");
         gtk_menu_shell_append(GTK_MENU_SHELL(m), menu_item("_Shortcuts",
             G_CALLBACK(shortcuts_dialog)));

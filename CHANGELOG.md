@@ -1,6 +1,15 @@
 # Changelog
 
 
+## 3.9.19
+
+- Plugin windows now get working standard menus instead of a stripped
+  bar: File gains a real Print item (prints the plugin's text view,
+  paginated through GtkPrintOperation), Edit gains Copy / Paste /
+  Select All routed to the focused widget (text view or editable,
+  with the VTE path as fallback) plus Preferences, and View gains the
+  zoom trio alongside Fullscreen.
+
 ## 3.9.18
 
 - The launch gate now claims the tty foreground itself before sudo
