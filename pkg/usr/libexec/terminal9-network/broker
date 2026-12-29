@@ -409,9 +409,17 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
                     pass
             mode_path = BASE / f"mode-cg-{pane}"
             with listener(p/"approve", 0) as admin, listener(mode_path, uid) as mode:
-                control.send(json.dumps({"pane": pane, "mode": str(mode_path),
-                                         "sandbox": False, "netns": False,
-                                         "vm": vm_mode}).encode())
+                try:
+                    control.send(json.dumps({"pane": pane, "mode": str(mode_path),
+                                             "sandbox": False, "netns": False,
+                                             "vm": vm_mode}).encode())
+                except OSError:
+                    # Reattach race: the pane's watcher timed out and closed
+                    # before this reply. The pane was unbrokered before and
+                    # stays so — killing its live cgroup murders a healthy
+                    # shell it could have reattached to next tick.
+                    clean_shutdown = True
+                    return
                 plog(f"cgroup pane ready pane={pane} queue={qnum}")
                 while True:
                     for event in select.select([lease, control, admin, mode, queue.get_fd()],
@@ -422,6 +430,11 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
                         elif event is control:
                             msg = control.recv(128)
                             if not msg:
+                                # Same race one step later on a reattach:
+                                # the monitor never took over. Leave the
+                                # pane unbrokered rather than kill it.
+                                if pane_name is not None:
+                                    clean_shutdown = True
                                 return
                             try:
                                 gate.decide(msg.decode("ascii"), False)  # user can deny, never grant

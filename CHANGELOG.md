@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.9.27
+
+- History unlock drains tty input queued before the sudo prompt: a
+  buffered Enter or Esc could skip the "press Esc to cancel" prompt on
+  panes that start a shell after other work (e.g. the Kodachi host
+  shell while QEMU boots).
+- Pane broker no longer kills the pane's cgroup when a reattach
+  handshake races the watcher's connect timeout (a BrokenPipe/early
+  close on the reply previously triggered `cgroup.kill` and destroyed
+  every window during heavy I/O like plugin removal).
+
 ## 3.9.26
 
 - Launch gate re-authenticates on every window spawn again: `sudo -k`
