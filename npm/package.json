@@ -1,15 +1,15 @@
 {
   "name": "@0hex01/terminal9",
-  "version": "3.9.31",
+  "version": "3.9.32",
   "description": "A security-hardened Linux terminal emulator",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0hex01/terminal9-3.9.31.git"
+    "url": "git+https://github.com/0hex01/terminal9-3.9.32.git"
   },
   "homepage": "https://terminal9.neocities.org",
   "bugs": {
-    "url": "https://github.com/0hex01/terminal9-3.9.31/issues"
+    "url": "https://github.com/0hex01/terminal9-3.9.32/issues"
   },
   "keywords": [
     "terminal",
@@ -26,7 +26,7 @@
     "x64"
   ],
   "files": [
-    "terminal9_3.9.31_amd64.deb",
+    "terminal9_3.9.32_amd64.deb",
     "README.md",
     "ABI_PLUGIN.md",
     "PLUGINS.md",

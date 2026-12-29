@@ -43,7 +43,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.31";
+static const char *TERMINAL9_VERSION = "3.9.32";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -864,6 +864,19 @@ static gboolean on_term_click(GtkWidget *t, GdkEventButton *ev, gpointer leaf_p)
     // Opening the context menu must not discard the text it is about to copy.
     if (ev->button != 1)
         return FALSE;
+    if (ev->type == GDK_BUTTON_PRESS && (ev->state & GDK_CONTROL_MASK)) {
+        g_autofree gchar *uri =
+            vte_terminal_hyperlink_check_event(VTE_TERMINAL(t), reinterpret_cast<GdkEvent *>(ev));
+        if (uri) {
+            GError *err = nullptr;
+            if (!g_app_info_launch_default_for_uri(uri, nullptr, &err)) {
+                gui_log("hyperlink open failed for %s: %s", uri,
+                        err ? err->message : "unknown error");
+                g_clear_error(&err);
+            }
+            return TRUE;
+        }
+    }
     clear_keyboard_selection(t, s);
     if (ev->type == GDK_BUTTON_PRESS &&
         !(ev->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK | GDK_MOD1_MASK))) {
@@ -1250,7 +1263,7 @@ static GtkWidget *spawn_term(int mode, const char *endpoint, const char *workspa
     VteTerminal *vte = VTE_TERMINAL(term);
 
     vte_terminal_set_scrollback_lines(vte, SCROLLBACK_LINES);
-    vte_terminal_set_allow_hyperlink(vte, FALSE);
+    vte_terminal_set_allow_hyperlink(vte, TRUE);
     vte_terminal_set_enable_sixel(vte, FALSE);
     g_signal_connect(term, "paste-clipboard", G_CALLBACK(+[](GtkWidget *t, gpointer) {
         g_signal_stop_emission_by_name(t, "paste-clipboard");

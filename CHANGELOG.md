@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.9.32
+
+- Pane hyperlinks (OSC 8): allow_hyperlink is now on and Ctrl+Click opens
+  the target URI through the desktop's default handler — file:// targets
+  land in the file manager. Plugins like 9container can print a clickable
+  host path by wrapping it in the standard \e]8;;file://path\e\ OSC 8
+  sequence.
+
 ## 3.9.31
 
 - New application icon (round 0hex01 logo): replaces
