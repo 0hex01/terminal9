@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.9.31
+
+- New application icon (round 0hex01 logo): replaces
+  /usr/share/icons/hicolor/512x512/apps/terminal9.png and the About
+  dialog now sets logo-icon-name so it shows the same icon. The startup
+  splash artwork is unchanged.
+
 ## 3.9.30
 
 - New /usr/libexec/terminal9-plugin-maint: the shared maintainer-script

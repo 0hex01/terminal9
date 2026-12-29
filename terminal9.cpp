@@ -43,7 +43,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.30";
+static const char *TERMINAL9_VERSION = "3.9.31";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -3508,6 +3508,7 @@ static void about_dialog()
 {
     gtk_show_about_dialog(GTK_WINDOW(app.window),
                           "program-name", "terminal9",
+                          "logo-icon-name", "terminal9",
                           "version", TERMINAL9_VERSION,
                           "comments", "A VTE-based terminal emulator",
                           nullptr);
