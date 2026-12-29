@@ -7,6 +7,10 @@
   the terminal, then a detached keepalive refreshes the cached credentials
   until the time expires or the pane closes — sudo stops prompting for
   the duration
+- `terminal9-networkctl disable/enable` now honors cached sudo credentials
+  (it no longer forces a fresh password when the timestamp is valid);
+  sandbox/VM launches, VM key export and history unlock still require
+  fresh verification
 
 ## 3.9.6
 
