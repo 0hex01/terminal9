@@ -287,6 +287,16 @@ _9passwordx_deadline=
     fi
     printf '9passwordx: sudo password cached for %s minute(s).\n' "$1"
 }
+# 9passwordo — turn 9passwordx off: kill the enforcer, drop the state
+# files, and remove the shared sudo record immediately.
+9passwordo() {
+    _9passwordx_deadline=
+    local p=/tmp/9passwordx-$EUID.pid
+    [[ -f $p ]] && kill "$(<"$p")" 2>/dev/null
+    rm -f /tmp/9passwordx-$EUID.deadline "$p"
+    /usr/bin/sudo -K
+    printf '9passwordx: sudo credential window closed.\n'
+}
 _9passwordx_tick() {
     [[ -n $_9passwordx_deadline ]] || return 0
     if (( $(date +%s) < _9passwordx_deadline )); then

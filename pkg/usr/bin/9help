@@ -173,10 +173,12 @@ Commands
   9sandbox-net off   Immediately block sandbox network traffic again
   9sandbox-net status   Show off, pending, or on (destination approvals apply)
   9passwordx N       Ask for the sudo password once, then keep it cached
-                     for the next N minutes in this pane — sudo, plugin
-                     commands and networkctl stop prompting while active
-                     (the ticket is refreshed each prompt; an idle pane
-                     can lapse early under sudo's own timeout)
+                     for the next N minutes — sudo, plugin commands and
+                     networkctl stop prompting while active (the ticket is
+                     refreshed each prompt; an idle pane can lapse early
+                     under sudo's own timeout)
+  9passwordo         Turn 9passwordx off: drop the cached sudo
+                     credentials immediately
   9signed-on         Require helper hash verification before history unlock (default)
   9signed-off        Disable helper hash verification (sudo; high risk)
   9signed-status     Show whether signed-artifact enforcement is enabled

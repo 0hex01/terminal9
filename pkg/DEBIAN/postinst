@@ -15,7 +15,10 @@ case "$1" in
       echo "terminal9: warning: could not set capabilities on enter; isolated panes will not work" >&2
     systemctl daemon-reload 2>/dev/null || true
     systemctl enable terminal9-network.socket 2>/dev/null || true
-    systemctl restart terminal9-network.socket 2>/dev/null || true
+    # start (not restart): a running socket must not be bounced on upgrade —
+    # every pane shell lives inside a broker service cgroup bound to the
+    # socket, so restarting it kills every pane and closes the window.
+    systemctl start terminal9-network.socket 2>/dev/null || true
     # Seed the bundled example sandbox for each regular user; never
     # overwrite a workspace the user already has.
     ex=/usr/share/terminal9/sandboxes/example

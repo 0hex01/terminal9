@@ -1,8 +1,22 @@
 # Changelog
 
 
+## 3.9.12
+
+- fix upgrades killing the running window: postinst restarted
+  terminal9-network.socket, and every pane shell lives inside a
+  per-connection broker service cgroup bound to that socket — the restart
+  stopped every broker and closed every pane. postinst now uses `start`,
+  which is a no-op when the socket is already active
+
 ## 3.9.11
 
+
+## 3.9.11
+
+- new `9passwordo` command: turns a `9passwordx` window off — kills the
+  deadline enforcer and removes the shared sudo record immediately so
+  sudo prompts again
 - silence the `setsid` job-completion notice `9passwordx` printed (the whole
   enforcer script dumped to the pane): `disown` the launch and let the
   detached enforcer record its own pid, so re-runs no longer spawn
