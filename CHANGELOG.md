@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.9.24
+
+- Republish so the npm package README carries the apt-repo install
+  instructions (no functional changes from 3.9.23).
+
+
 ## 3.9.23
 
 - README: document the apt repo as the preferred install method.
