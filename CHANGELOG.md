@@ -7,6 +7,10 @@
   land in the file manager. Plugins like 9container can print a clickable
   host path by wrapping it in the standard \e]8;;file://path\e\ OSC 8
   sequence.
+- 9history: when the pane's history session is active but the entry unlock
+  prompt is declined or fails, the browser now opens in the locked view
+  instead of exiting — the "u unlock (sudo password)" option is always
+  reachable, never hidden behind an entry prompt.
 
 ## 3.9.31
 

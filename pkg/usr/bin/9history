@@ -371,7 +371,12 @@ def main():
                  # browser: it starts empty and `u` authenticates with sudo.
                  "locked": os.environ.get("TERMINAL9_HISTORY_SESSION_ACTIVE") != "1"}
         if not state["locked"]:
-            state.update(open_history(binary))
+            try:
+                state.update(open_history(binary))
+            except (OSError, RuntimeError, subprocess.SubprocessError):
+                # Entry unlock declined/failed: open the locked browser anyway
+                # so `u` remains available to retry with the sudo password.
+                state["locked"] = True
         selection = curses.wrapper(browse, state, lambda: open_history(binary))
         proc = state["proc"]
         if proc is None:
