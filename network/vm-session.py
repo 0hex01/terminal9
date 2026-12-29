@@ -437,28 +437,21 @@ def unlock_vm_key():
     env["TERMINAL9_ASKPASS_NOTICE"] = (
         "sudo releases the VM's root-owned encryption key; Terminal9 does not store your password.")
     prompt = "Enter the password required by sudo to unlock the VM disk:"
-    try:
-        # Kodachi permits passwordless true. Probe the exact command whose
-        # authorization matters and discard all output from this check.
-        probe = subprocess.run(
-            ["/usr/bin/sudo", "-n", "-k", "--", helper, "export-key"],
-            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=15,
-        )
-        if probe.returncode == 0:
-            raise RuntimeError("sudo does not require a password here; Terminal9 cannot verify one")
+    # Cached credentials (9passwordx / sudo timestamp) export directly;
+    # otherwise prompt via askpass.
+    probe = subprocess.run(
+        ["/usr/bin/sudo", "-n", "--", helper, "export-key"],
+        env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, timeout=15,
+    )
+    if probe.returncode == 0:
+        result = probe
+    else:
         result = subprocess.run(
-            ["/usr/bin/sudo", "-A", "-k", "-p", prompt, "--", helper, "export-key"],
+            ["/usr/bin/sudo", "-A", "-p", prompt, "--", helper, "export-key"],
             env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, timeout=180,
         )
-    finally:
-        cleared = subprocess.run(
-            ["/usr/bin/sudo", "-k"], stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
-        )
-        if cleared.returncode != 0:
-            raise RuntimeError("could not clear the sudo timestamp after VM unlock")
     if result.returncode != 0:
         detail = result.stderr.decode(errors="replace").strip()
         raise RuntimeError(detail or "sudo could not unlock the VM disk")

@@ -141,12 +141,14 @@ def monitor(sock, pane):
             cmd = [f"{LIB}/approve", pane, token]
             env = dict(os.environ, SUDO_ASKPASS=f"{LIB}/askpass")
             try:
-                probe = subprocess.run(["/usr/bin/sudo", "-kn", "--", *cmd], env=env,
-                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                # Cached credentials (9passwordx / sudo timestamp) approve silently.
+                probe = subprocess.run(["/usr/bin/sudo", "-n", "--", *cmd], env=env,
+                    input=b"approve\n", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     timeout=3)
                 if probe.returncode == 0:
-                    raise ValueError("sudo does not require a password; refusing approval")
-                auth = subprocess.Popen(["/usr/bin/sudo", "-A", "-k", "-p",
+                    show()
+                    return
+                auth = subprocess.Popen(["/usr/bin/sudo", "-A", "-p",
                     f"Terminal9: approve {proto} {host}" + (f" port {port}" if port is not None else "")
                     + f" for {pane} (sudo password): ",
                     "--", *cmd], env=env, stdin=subprocess.PIPE, start_new_session=True)

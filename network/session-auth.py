@@ -29,32 +29,24 @@ def verify(session):
     env["SUDO_ASKPASS"] = askpass_path()
     env["TERMINAL9_ASKPASS_TITLE"] = "Terminal9 session verification"
     env["TERMINAL9_ASKPASS_NOTICE"] = (
-        "Your password is checked by sudo, not saved, and its sudo timestamp is cleared afterward.")
+        "Your password is checked by sudo, not saved.")
     prompt = f"Enter the password required by sudo to start a {session} session:"
 
-    # A noninteractive success means policy would allow this check without a
-    # password, so it cannot satisfy a request for password verification.
+    # Cached credentials (9passwordx / sudo timestamp) satisfy verification
+    # without prompting.
     probe = subprocess.run(
-        [SUDO, "-n", "-k", "--", "/usr/bin/id", "-u"],
+        [SUDO, "-n", "--", "/usr/bin/id", "-u"],
         env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL, timeout=15,
     )
     if probe.returncode == 0:
-        raise RuntimeError("sudo does not require a password here; Terminal9 cannot verify one")
+        return
 
-    try:
-        result = subprocess.run(
-            [SUDO, "-A", "-k", "-p", prompt, "--", "/usr/bin/id", "-u"],
-            env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE, text=True, timeout=180,
-        )
-    finally:
-        cleared = subprocess.run(
-            [SUDO, "-k"], env=env, stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15,
-        )
-        if cleared.returncode != 0:
-            raise RuntimeError("could not clear the sudo authentication timestamp")
+    result = subprocess.run(
+        [SUDO, "-A", "-p", prompt, "--", "/usr/bin/id", "-u"],
+        env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE, text=True, timeout=180,
+    )
     if result.returncode != 0:
         detail = result.stderr.strip() if result.stderr else "password prompt canceled or rejected"
         raise RuntimeError(f"password verification failed: {detail}")

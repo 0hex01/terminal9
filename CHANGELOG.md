@@ -7,10 +7,13 @@
   the terminal, then a detached keepalive refreshes the cached credentials
   until the time expires or the pane closes — sudo stops prompting for
   the duration
-- `terminal9-networkctl disable/enable` now honors cached sudo credentials
-  (it no longer forces a fresh password when the timestamp is valid);
-  sandbox/VM launches, VM key export and history unlock still require
-  fresh verification
+- cached sudo credentials are now honored everywhere they were previously
+  invalidated: `terminal9-networkctl disable/enable`, network approval
+  (`launch.py`), sandbox/VM/RAM session auth (`session-auth.py`), VM key
+  export (`vm-session.py`), and `9signed-on`/`9signed-off` — each falls
+  back to its normal prompt when no valid timestamp exists. The Bash
+  history unlock (`history.bash`, `9history`) still requires fresh
+  verification
 
 ## 3.9.6
 
