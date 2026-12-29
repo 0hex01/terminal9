@@ -4,7 +4,10 @@
 
 - Launch gate always prompts: an armed 9passwordx deadline no longer
   silences window-launch authentication; the ticket is invalidated with
-  `sudo -k` before `sudo -v` on every launch.
+  `sudo -k` before `sudo -v` on every launch. Concurrent launches
+  (9full opens a window per report) are serialized on a per-user flock
+  so sudo prompts arrive one at a time instead of stacking on the same
+  pane tty and racing for the password line.
 - History unlock rides an armed 9passwordx ticket instead of wiping it:
   the unconditional `sudo -K` destroyed the armed record at every pane
   spawn, so each later in-pane sudo prompted anyway (9passwordx looked

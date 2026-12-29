@@ -35,6 +35,7 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <fcntl.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <vector>
 #include "history_store.hpp"
@@ -3773,6 +3774,15 @@ int main(int argc, char **argv)
     // pane; without a tty at all (desktop icon) the askpass GUI supplies
     // the prompt instead.
     if (!ram_instance && !clientweb_embed_mode && geteuid() != 0) {
+        // Serialize concurrent launches: a batch (9full opens a window per
+        // report) would otherwise stack every sudo prompt on one pane tty
+        // and the password line races between readers — or spawn a pile of
+        // askpass dialogs at once. One prompt at a time, in launch order.
+        char lockpath[64];
+        snprintf(lockpath, sizeof lockpath,
+                 "/tmp/terminal9-launch-%d.lock", (int)geteuid());
+        int lock_fd = open(lockpath, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        if (lock_fd >= 0) flock(lock_fd, LOCK_EX);
         system("sudo -k 2>/dev/null");
         int auth_rc;
         int ctty_fd = open("/dev/tty", O_RDWR | O_CLOEXEC);
@@ -3792,6 +3802,7 @@ int main(int argc, char **argv)
             auth_rc = system("sudo -A -p 'Terminal9: launch Terminal9 (sudo password): ' -v");
         }
         if (ctty_fd >= 0) close(ctty_fd);
+        if (lock_fd >= 0) close(lock_fd);
         if (auth_rc != 0) return 1;
     }
     // detach into the background: running `terminal9` opens a window and
