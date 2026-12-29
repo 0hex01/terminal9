@@ -35,6 +35,7 @@ install: terminal9
 	install -Dm644 shell/terminal9.desktop "$(DESTDIR)$(PREFIX)/share/applications/terminal9.desktop"
 	install -Dm644 shell/terminal9.bashrc "$(DESTDIR)$(PREFIX)/share/terminal9/terminal9.bashrc"
 	install -Dm755 shell/terminal9-ticket-watch "$(DESTDIR)$(PREFIX)/libexec/terminal9-ticket-watch"
+	install -Dm755 shell/terminal9-plugin-maint "$(DESTDIR)$(PREFIX)/libexec/terminal9-plugin-maint"
 	install -Dm644 shell/terminal9-ticket-watch.service "$(DESTDIR)$(PREFIX)/lib/systemd/user/terminal9-ticket-watch.service"
 	install -Dm644 shell/terminal9-plugins.bash "$(DESTDIR)$(PREFIX)/share/terminal9/terminal9-plugins.bash"
 	install -Dm644 shell/plugin-packages "$(DESTDIR)$(PREFIX)/share/terminal9/plugin-packages"

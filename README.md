@@ -21,7 +21,7 @@ The preferred method of install is adding the apt repo and installing from it di
 ```sh
 # Adds the 0hex01 repo: signing key, stable + unstable sources, apt update.
 curl -fsSL https://0hex01.github.io/0hex01-apt-repo/install.sh | sudo bash
-sudo apt install terminal9
+sudo apt install terminal9-clientweb-plugin
 ```
 
 Terminal9 is a Linux terminal emulator written in C++ with GTK 3 and VTE. It

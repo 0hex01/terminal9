@@ -612,6 +612,162 @@ delete() {
         "${target##*/}"
 }
 
+# Bash-side cleanup-manifest runner — same semantics as
+# terminal9-plugin-maint's run_cleanup_manifest, run as the pane user on
+# user-owned files. scope=upgrade keeps data/homefile (user state);
+# scope=full removes everything registered (plugin is gone entirely).
+_terminal9_run_cleanup_manifest() { # $1=manifest $2=scope
+    local mfile=$1 mscope=$2
+    [[ -f $mfile && ! -L $mfile ]] || return 0
+    local pdir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
+    local data_root=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugin-data
+    local xdg_data_root=${XDG_DATA_HOME:-$HOME/.local/share}/terminal9
+    local header=0 line kind value extra f path
+    while IFS= read -r line || [[ -n $line ]]; do
+        if (( ! header )); then
+            [[ $line == terminal9-plugin-cleanup-v1 ]] || return 0
+            header=1; continue
+        fi
+        [[ -n $line && $line != \#* ]] || continue
+        read -r kind value extra <<< "$line"
+        [[ -n $value && -z $extra ]] || return 0
+        case $kind in
+            glob)
+                [[ $value == *..* || $value == */* ]] && continue
+                for f in "$pdir"/$value; do
+                    [[ -e $f || -L $f ]] || continue
+                    [[ -d $f && ! -L $f ]] || rm -f -- "$f"
+                done ;;
+            dir)
+                [[ $value == *..* || $value == */* || $value == .* ]] && continue
+                [[ -d $pdir/$value ]] && rm -rf -- "$pdir/$value" ;;
+            data)
+                [[ $mscope == full ]] || continue
+                [[ $value == *..* || $value == */* || $value == .* ||
+                   $value == *[!A-Za-z0-9._-]* ]] && continue
+                rm -rf -- "$data_root/$value" "$xdg_data_root/$value" 2>/dev/null ;;
+            homefile)
+                [[ $mscope == full ]] || continue
+                [[ $value == /* || $value == *..* || $value == .* ||
+                   $value == *[!A-Za-z0-9._/-]* ]] && continue
+                [[ -f $HOME/$value ]] && rm -f -- "$HOME/$value" ;;
+            file)
+                [[ $value == *..* || $value == */* || $value == .* ]] && continue
+                [[ -f $pdir/$value ]] && rm -f -- "$pdir/$value" ;;
+        esac
+    done < "$mfile"
+}
+
+# Reconcile /usr/lib/terminal9-plugins payloads with the user plugin dir.
+# Deb maintainer scripts handle install/remove at apt time; this pass makes
+# the pane converge regardless — missing or changed payload files are
+# installed, loaders renamed by a new package version (payload stale-loaders
+# list) are cleaned via their manifest, and loaders+manifests whose owning
+# payload is gone (deb removed) are wiped at full scope so `list plugins`
+# and `delete plugins` stop showing the plugin. Manifests are only written
+# by packaged installs, so manifest-less manual installs are never touched.
+_terminal9_plugin_payload_stamp=
+_terminal9_plugin_sync() {
+    local payload_root=/usr/lib/terminal9-plugins
+    local dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
+    local stamp pkgdir line src dest mode lf pat base provided
+    stamp=$(stat -c '%Y %n' "$payload_root" "$payload_root"/*/ \
+            "$payload_root"/*/files.list "$payload_root"/*/stale-loaders 2>/dev/null)
+    [[ $stamp == "${_terminal9_plugin_payload_stamp:-init}" ]] && return 0
+    _terminal9_plugin_payload_stamp=$stamp
+    [[ -d $payload_root ]] || return 0
+
+    # Basenames every installed payload provides (loader or not).
+    # Payloads installed by pre-metadata debs have no files.list — their
+    # *.bash loaders still prove ownership, so count them too.
+    local -A provided=()
+    local pf
+    for pkgdir in "$payload_root"/*/; do
+        if [[ -f $pkgdir/files.list ]]; then
+            while IFS='|' read -r src dest mode; do
+                [[ -n $dest ]] && provided[${dest%/}]=1
+            done < "$pkgdir/files.list"
+        fi
+        for pf in "$pkgdir"*.bash; do
+            [[ -f $pf ]] && provided[${pf##*/}]=1
+        done
+    done
+
+    [[ -d $dir ]] || mkdir -p -- "$dir" 2>/dev/null || return 0
+
+    # Stale loaders named by any payload (old versioned names like
+    # clientweb-2.15-terminal9.bash) — full cleanup, plugin superseded.
+    for pkgdir in "$payload_root"/*/; do
+        [[ -f $pkgdir/stale-loaders ]] || continue
+        while IFS= read -r pat; do
+            [[ -n $pat ]] || continue
+            for lf in "$dir"/$pat "$dir"/$pat.manifest; do
+                [[ -e $lf || -L $lf ]] || continue
+                base=${lf%.manifest}; base=${base##*/}
+                [[ -n ${provided[$base]-} ]] && continue
+                if [[ $lf == *.manifest ]]; then
+                    _terminal9_run_cleanup_manifest "$lf" full
+                    rm -f -- "$lf"
+                else
+                    [[ -f $lf && ! -L $lf ]] || continue
+                    _terminal9_run_cleanup_manifest "$lf.manifest" full
+                    rm -f -- "$lf" "$lf.manifest"
+                    printf 'Terminal9: removed superseded plugin loader: %s\n' "$base"
+                fi
+            done
+        done < "$pkgdir/stale-loaders"
+    done
+
+    # Install missing/differing payload files (upgrade cruft is removed by
+    # the maintainer script / stale pass; syncing is additive here).
+    for pkgdir in "$payload_root"/*/; do
+        [[ -f $pkgdir/files.list ]] || continue
+        while IFS='|' read -r src dest mode; do
+            [[ -n $src ]] || continue
+            if [[ $src == */ ]]; then
+                [[ -d $pkgdir/${src%/} && ! -d $dir/${dest%/} ]] || continue
+                local s=${src%/} leaf parent
+                leaf=${s##*/}
+                [[ $s == */* ]] && parent=${s%/*} || parent=.
+                (cd "$pkgdir/$parent" && tar -cf - "$leaf") \
+                    | (cd "$dir" && tar -xf - --no-same-owner) 2>/dev/null
+            elif [[ -f $pkgdir/$src && -r $pkgdir/$src ]]; then
+                # NB: install(1) unlinks the dest before opening the src —
+                # the -r guard above keeps an unreadable payload file from
+                # deleting the user's existing copy.
+                if [[ ! -f $dir/$dest ]] || ! cmp -s -- "$pkgdir/$src" "$dir/$dest"; then
+                    install -m "${mode:-600}" -- "$pkgdir/$src" "$dir/$dest" 2>/dev/null
+                fi
+            fi
+        done < "$pkgdir/files.list"
+        # Seeds: install only when absent.
+        [[ -f $pkgdir/seeds.list ]] || continue
+        while IFS='|' read -r src dest mode; do
+            [[ -n $src && -f $pkgdir/$src && -r $pkgdir/$src ]] || continue
+            [[ -e $HOME/$dest ]] && continue
+            install -D -m "${mode:-600}" -- "$pkgdir/$src" "$HOME/$dest" 2>/dev/null
+        done < "$pkgdir/seeds.list"
+    done
+
+    # Loaders/manifests no payload provides → owning deb is gone.
+    for lf in "$dir"/*.bash; do
+        [[ -f $lf && ! -L $lf ]] || continue
+        base=${lf##*/}
+        [[ -n ${provided[$base]-} ]] && continue
+        [[ -f $lf.manifest ]] || continue   # manual installs have no manifest
+        _terminal9_run_cleanup_manifest "$lf.manifest" full
+        rm -f -- "$lf" "$lf.manifest"
+        printf 'Terminal9: removed plugin files for uninstalled package: %s\n' "$base"
+    done
+    for lf in "$dir"/*.bash.manifest; do
+        [[ -f $lf && ! -L $lf ]] || continue
+        base=${lf%.manifest}; base=${base##*/}
+        [[ -e $dir/$base || -n ${provided[$base]-} ]] && continue
+        _terminal9_run_cleanup_manifest "$lf" full
+        rm -f -- "$lf"
+    done
+}
+
 # Plugins installed after this pane started (apt packages, or `plugin` run
 # in another pane) do not appear until the plugins directory is rescanned.
 # The loader only runs at pane start, so watch the directory's mtime from
@@ -624,6 +780,7 @@ _terminal9_plugin_self_stamp=$(stat -c %Y "${BASH_SOURCE[0]}" 2>/dev/null || ech
 _terminal9_plugin_refresh() {
     local dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
     local stamp file loaded_file seen self self_stamp
+    _terminal9_plugin_sync
     self=${BASH_SOURCE[0]}
     self_stamp=$(stat -c %Y "$self" 2>/dev/null || echo missing)
     if [[ $self_stamp != "${_terminal9_plugin_self_stamp:-init}" ]]; then

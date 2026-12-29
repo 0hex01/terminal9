@@ -157,6 +157,41 @@ data org.example.myplugin
 `delete plugins` shows registered paths (including saved data) before
 confirming. A launcher without a manifest removes only itself.
 
+### Packaged plugins: payload metadata (3.9.30+)
+
+A `terminal9-*-plugin` deb installs only a payload directory,
+`/usr/lib/terminal9-plugins/<pkg>/`, and maintainer scripts that exec
+`/usr/libexec/terminal9-plugin-maint install|remove <pkg>`. The helper (and
+the pane-side payload sync) consume three metadata files in the payload:
+
+- `files.list` — `src|dest|mode` per line; `src` is relative to the payload
+  (`src/` trailing slash = a directory payload), `dest` is the name inside
+  `~/.config/terminal9/plugins/`, `mode` the destination mode. Payload file
+  copies must be world-readable — `install(1)` unlinks the destination
+  before opening the source, so an unreadable payload file would delete the
+  user's existing copy.
+- `seeds.list` — `payloadfile|HOME-relative-dest|mode`, installed only when
+  the destination is absent (plugin-data seeds such as session files).
+- `stale-loaders` — one loader-basename glob per line for launchers earlier
+  package versions used (e.g. `clientweb-*-terminal9.bash`). Matched loaders
+  and their manifests are removed at full scope on install *and* remove,
+  so renamed loaders never linger in `list plugins`/`delete plugins`.
+
+Lifecycle guarantees:
+
+- **install/upgrade**: every `files.list` entry lands in each real user's
+  plugins dir (dirs clean-replaced); first the previous version's manifest
+  (`file`/`dir`/`glob` — user `data`/`homefile` survive upgrades) and stale
+  loaders are removed.
+- **remove/purge**: manifests run at full scope (including `data` and
+  `homefile`), then loaders, manifests, payload files, the fetched runtime
+  and the `/var/lib/terminal9-plugins/<pkg>` metadata stash — the plugin
+  disappears from `list plugins` and `delete plugins` entirely.
+- **pane sync**: the plugin watcher reconciles payloads ↔ the user dir on
+  every prompt, restoring missing/changed files and wiping loaders+manifests
+  no installed payload provides. Manifest-less manual installs are never
+  touched.
+
 ### Step 5 (optional): spawn windows and declare pane posture
 
 A launcher plugin can open a Terminal9 window and choose the pane's network

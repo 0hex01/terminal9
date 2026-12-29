@@ -1,0 +1,252 @@
+#!/bin/sh
+# terminal9-plugin-maint install|remove <pkg>
+#
+# Shared maintainer-script body for every terminal9-*-plugin deb. Plugin
+# packages ship only their payload (/usr/lib/terminal9-plugins/<pkg>/) plus
+# three metadata files inside it:
+#
+#   files.list     src-in-payload|dest-in-pluginsdir|mode   (src ending in
+#                  "/" is a directory payload, dest is its plugins-dir leaf)
+#   seeds.list     payloadfile|home-destination|mode        (installed only
+#                  if the destination does not already exist)
+#   stale-loaders  glob-per-line of loader basenames earlier package
+#                  versions used (renamed loaders get cleaned up)
+#   <loader>.bash.manifest — terminal9-plugin-cleanup-v1 manifest, the
+#                  authoritative list of everything the plugin registers
+#
+# install: fetch runtime, wipe superseded files (stale loaders, old
+# manifests, manifest-registered cruft), install every files.list entry and
+# seed for every real user.
+# remove/purge: run manifests at full scope (including plugin-data and
+# homefiles), remove loaders/manifests/payload files and fetched runtime —
+# nothing is left for `list plugins` or `delete plugins` to find.
+set -u
+
+MODE=$1
+PKG=${2:-}
+PAYLOAD=/usr/lib/terminal9-plugins/$PKG
+# dpkg removes payload files before postrm runs, so install stashes the
+# metadata under /var/lib where it survives until remove/purge consumes it.
+META=/var/lib/terminal9-plugins/$PKG
+
+die() { printf 'terminal9-plugin-maint: %s\n' "$*" >&2; exit 1; }
+[ -n "$PKG" ] || die "usage: $0 install|remove <pkg>"
+
+read_list() { # $1=name — cat the metadata file if present; on remove
+    # the payload is already gone, so fall back to the /var/lib stash.
+    if [ -f "$PAYLOAD/$1" ]; then cat -- "$PAYLOAD/$1"
+    elif [ -f "$META/$1" ]; then cat -- "$META/$1"; fi
+}
+
+# Deletes the paths a cleanup manifest registers.
+# scope=upgrade removes payload cruft only (file/dir/glob) — user state
+# (data/homefile entries) must survive upgrades.
+# scope=full removes everything registered — used by remove/purge and for
+# loaders that no longer exist at all.
+run_cleanup_manifest() { # $1=pdir $2=home $3=manifest $4=scope
+    mpdir=$1 mhome=$2 mfile=$3 mscope=$4
+    [ -f "$mfile" ] && [ ! -L "$mfile" ] || return 0
+    header=0
+    while IFS= read -r line; do
+        if [ "$header" = 0 ]; then
+            [ "$line" = terminal9-plugin-cleanup-v1 ] || return 0
+            header=1; continue
+        fi
+        case "$line" in ''|'#'*) continue ;; esac
+        kind= value= extra=
+        set -- $line
+        kind=$1 value=${2:-} extra=${3:-}
+        [ -n "$value" ] && [ -z "$extra" ] || return 0
+        case "$kind" in
+            glob)
+                case "$value" in *..*|*/*) continue ;; esac
+                for f in "$mpdir"/$value; do
+                    [ -e "$f" ] || [ -L "$f" ] || continue
+                    [ -d "$f" ] && [ ! -L "$f" ] || rm -f -- "$f"
+                done ;;
+            dir)
+                case "$value" in *..*|*/*|.*) continue ;; esac
+                [ -d "$mpdir/$value" ] && rm -rf -- "$mpdir/$value" ;;
+            data)
+                [ "$mscope" = full ] || continue
+                case "$value" in *..*|*/*|.*|*[!A-Za-z0-9._-]*) continue ;; esac
+                rm -rf -- "$mhome/.config/terminal9/plugin-data/$value" \
+                          "$mhome/.local/share/terminal9/$value" 2>/dev/null ;;
+            homefile)
+                [ "$mscope" = full ] || continue
+                case "$value" in /*|*..*|.*|*[!A-Za-z0-9._/-]*) continue ;; esac
+                [ -f "$mhome/$value" ] && rm -f -- "$mhome/$value" ;;
+            file)
+                case "$value" in *..*|*/*|.*) continue ;; esac
+                [ -f "$mpdir/$value" ] && rm -f -- "$mpdir/$value" ;;
+        esac
+    done < "$mfile"
+}
+
+# Loader basenames installed by this package (from files.list).
+new_loaders() {
+    read_list files.list | awk -F'|' '$2 ~ /\.bash$/ {print $2}'
+}
+
+# Run a loader's manifest then remove loader + manifest.
+# $1=pdir $2=home $3=loader-basename $4=scope
+remove_loader() {
+    run_cleanup_manifest "$1" "$2" "$1/$3.manifest" "$4"
+    rm -f -- "$1/$3" "$1/$3.manifest"
+}
+
+# Wipe superseded plugin files before installing (upgrade/self-heal path).
+clean_stale_for() { # $1=home
+    home=$1 pdir=$home/.config/terminal9/plugins
+    [ -d "$pdir" ] || return 0
+    NEW_LOADERS=$(new_loaders)
+    # Loaders renamed/removed across versions (e.g. clientweb-2.15-terminal9.bash)
+    # and orphaned manifests whose loader is already gone: the whole old plugin
+    # is superseded, so manifests run at full scope.
+    read_list stale-loaders | while IFS= read -r pat; do
+        [ -n "$pat" ] || continue
+        for lf in "$pdir"/$pat "$pdir"/$pat.manifest; do
+            [ -e "$lf" ] || [ -L "$lf" ] || continue
+            base=${lf%.manifest}; base=${base##*/}
+            case " $NEW_LOADERS " in *" $base "*) continue ;; esac
+            case $lf in
+                *.manifest)
+                    run_cleanup_manifest "$pdir" "$home" "$lf" full
+                    rm -f -- "$lf" ;;
+                *)
+                    [ -f "$lf" ] && [ ! -L "$lf" ] || continue
+                    remove_loader "$pdir" "$home" "$base" full ;;
+            esac
+        done
+    done
+    for lf in $NEW_LOADERS; do
+        # The previous version's manifest under this loader's name: its
+        # file/dir/glob entries describe the old payload exactly (upgrade
+        # scope — user data/homefiles survive; remove/purge wipes them).
+        m=$pdir/$lf.manifest
+        if [ -f "$m" ] && [ ! -L "$m" ]; then
+            run_cleanup_manifest "$pdir" "$home" "$m" upgrade
+            rm -f -- "$m"
+        fi
+        # Strays never registered by any manifest (pre-deb manual installs):
+        # the new manifest encodes every payload path this family ever used.
+        if [ -f "$PAYLOAD/$lf.manifest" ]; then
+            run_cleanup_manifest "$pdir" "$home" "$PAYLOAD/$lf.manifest" upgrade
+        elif [ -f "$META/$lf.manifest" ]; then
+            run_cleanup_manifest "$pdir" "$home" "$META/$lf.manifest" upgrade
+        fi
+    done
+}
+
+install_for() { # $1=home $2=uid $3=gid
+    home=$1 uid=$2 gid=$3
+    pdir=$home/.config/terminal9/plugins
+    install -d -o "$uid" -g "$gid" -m 755 "$home/.config" "$home/.config/terminal9" 2>/dev/null || true
+    install -d -o "$uid" -g "$gid" -m 700 "$pdir" || return 0
+    clean_stale_for "$home"
+    read_list files.list | while IFS='|' read -r src dest mode; do
+        [ -n "$src" ] || continue
+        if [ "${src%/}" != "$src" ]; then
+            [ -d "$PAYLOAD/${src%/}" ] || continue
+            # Clean-replace dir payloads: a stale tree (removed modules,
+            # orphaned files from older versions) must not merge with new.
+            rm -rf "$pdir/${dest%/}"
+            leaf=${src%/}; leaf=${leaf##*/}
+            parent=$(dirname -- "${src%/}")
+            (cd "$PAYLOAD/$parent" && tar -cf - "$leaf") | (cd "$pdir" && tar -xf - --no-same-owner)
+            [ "$leaf" = "${dest%/}" ] || mv "$pdir/$leaf" "$pdir/${dest%/}"
+            chown -R "$uid":"$gid" "$pdir/${dest%/}"
+        else
+            install -o "$uid" -g "$gid" -m "$mode" "$PAYLOAD/$src" "$pdir/$dest"
+        fi
+    done
+    read_list seeds.list | while IFS='|' read -r src dest mode; do
+        [ -n "$src" ] || continue
+        [ -e "$home/$dest" ] && continue
+        cur=$home
+        leaf_dir=$(dirname -- "$dest")
+        oldIFS=$IFS; IFS='/'
+        for comp in $leaf_dir; do
+            cur=$cur/$comp
+            install -d -o "$uid" -g "$gid" -m 700 "$cur" || break
+        done
+        IFS=$oldIFS
+        install -o "$uid" -g "$gid" -m "$mode" "$PAYLOAD/$src" "$home/$dest"
+    done
+}
+
+remove_for() { # $1=home
+    home=$1
+    pdir=$home/.config/terminal9/plugins
+    [ -d "$pdir" ] || return 0
+    LOADERS=$(new_loaders)
+    # Manifests FIRST — the files loop removes the manifest files
+    # themselves, so registered bundle/data cleanup has to read them now.
+    # Full scope: remove/purge wipes plugin-data and homefiles too.
+    for loader in $LOADERS; do
+        run_cleanup_manifest "$pdir" "$home" "$pdir/$loader.manifest" full
+    done
+    read_list stale-loaders | while IFS= read -r pat; do
+        [ -n "$pat" ] || continue
+        for lf in "$pdir"/$pat "$pdir"/$pat.manifest; do
+            [ -e "$lf" ] || [ -L "$lf" ] || continue
+            base=${lf%.manifest}; base=${base##*/}
+            case " $LOADERS " in *" $base "*) continue ;; esac
+            case $lf in
+                *.manifest)
+                    run_cleanup_manifest "$pdir" "$home" "$lf" full
+                    rm -f -- "$lf" ;;
+                *)
+                    [ -f "$lf" ] && [ ! -L "$lf" ] || continue
+                    remove_loader "$pdir" "$home" "$base" full ;;
+            esac
+        done
+    done
+    read_list files.list | while IFS='|' read -r src dest mode; do
+        [ -n "$src" ] || continue
+        if [ "${src%/}" != "$src" ]; then
+            [ -d "$pdir/${dest%/}" ] && rm -rf "$pdir/${dest%/}"
+        elif [ -f "$pdir/$dest" ] || [ -L "$pdir/$dest" ]; then
+            rm -f -- "$pdir/$dest"
+        fi
+    done
+}
+
+each_user() { # runs $1 (a function) for every real user: fn home uid gid
+    getent passwd | while IFS=: read -r name x uid gid gecos home shell; do
+        [ "$uid" -ge 1000 ] && [ "$uid" -lt 60000 ] || continue
+        [ -d "$home" ] || continue
+        case $shell in */nologin|*/false) continue;; esac
+        "$@" "$home" "$uid" "$gid"
+    done
+}
+
+case $MODE in
+install|configure)
+    [ -d "$PAYLOAD" ] || die "payload $PAYLOAD missing"
+    # Stash metadata where postrm can still read it after dpkg wipes
+    # the payload (remove runs after package files are deleted).
+    install -d -m755 "$META"
+    for f in files.list seeds.list stale-loaders; do
+        [ -f "$PAYLOAD/$f" ] && install -m644 "$PAYLOAD/$f" "$META/$f"
+    done
+    # Old manifests must also survive for manifest-driven cleanup —
+    # keep every payload .manifest alongside the lists.
+    for m in "$PAYLOAD"/*.bash.manifest; do
+        [ -f "$m" ] && install -m644 "$m" "$META/${m##*/}"
+    done
+    if [ -x "$PAYLOAD/fetch-runtime.sh" ]; then
+        "$PAYLOAD/fetch-runtime.sh" || \
+            printf 'WARNING: runtime download failed; re-run: sudo %s/fetch-runtime.sh\n' "$PAYLOAD" >&2
+    fi
+    each_user install_for
+    ;;
+remove|purge)
+    each_user remove_for
+    # Runtime fetched at install time and the metadata stash are not
+    # dpkg-tracked — drop both so nothing lingers.
+    rm -rf "$PAYLOAD"/fetched-runtime "$META" 2>/dev/null || true
+    ;;
+*)
+    die "usage: $0 install|remove <pkg>" ;;
+esac

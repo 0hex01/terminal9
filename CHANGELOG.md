@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.9.30
+
+- New /usr/libexec/terminal9-plugin-maint: the shared maintainer-script
+  body for every terminal9-*-plugin deb. Plugin packages now ship only
+  their payload plus metadata (files.list / seeds.list / stale-loaders /
+  <loader>.bash.manifest) and their postinst/postrm exec this helper —
+  install/upgrade wipes superseded files first (old versioned loaders like
+  clientweb-2.15-terminal9.bash, prior manifests, manifest-registered
+  cruft, whole replaced payload dirs), remove/purge runs manifests at full
+  scope so the plugin vanishes from `list plugins` and `delete plugins`
+  with no leftovers. Fixes a postrm ordering bug where the manifest was
+  deleted before its data/homefile/glob entries could run.
+- Pane-side payload reconciliation: the plugin directory watcher now also
+  stamps /usr/lib/terminal9-plugins and converges user copies — missing or
+  changed payload files install, stale loaders named by a payload's
+  stale-loaders list are cleaned via their manifest, and loaders+manifests
+  no payload provides (deb removed, or files left by old packages) are
+  wiped at full scope. Manual `plugin`-installed files have no manifest
+  and are never touched.
+- 9history: works from a locked pane — opens with "History is locked",
+  and `u` authenticates with the sudo password to unlock and edit the
+  history there (the pane's shell history stays locked until it is
+  re-authenticated). Previously it just errored "Authenticate first".
+
 ## 3.9.29
 
 - ticket-watch now refreshes the shared sudo record (`sudo -n -v`) while
