@@ -41,7 +41,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.17";
+static const char *TERMINAL9_VERSION = "3.9.18";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -3585,8 +3585,25 @@ int main(int argc, char **argv)
         int auth_rc;
         int ctty_fd = open("/dev/tty", O_RDWR | O_CLOEXEC);
         if (ctty_fd >= 0) {
-            close(ctty_fd);
+            // A backgrounded caller (`terminal9 … &` from a plugin) leaves
+            // this process group behind the tty's foreground group — sudo's
+            // password read would hit SIGTTIN and stop silently. Claim the
+            // foreground for the prompt, then hand it back.
+            sigset_t block, oldmask;
+            sigemptyset(&block);
+            sigaddset(&block, SIGTTOU);
+            sigaddset(&block, SIGTTIN);
+            sigprocmask(SIG_BLOCK, &block, &oldmask);
+            pid_t prev_fg = tcgetpgrp(ctty_fd);
+            bool stole_fg = prev_fg != getpgrp() &&
+                            tcsetpgrp(ctty_fd, getpgrp()) == 0;
             auth_rc = system("sudo -k -p 'Terminal9: launch Terminal9 (sudo password): ' -v");
+            if (stole_fg) {
+                tcsetpgrp(ctty_fd, prev_fg);
+                kill(-prev_fg, SIGCONT);
+            }
+            sigprocmask(SIG_SETMASK, &oldmask, nullptr);
+            close(ctty_fd);
         } else {
             setenv("SUDO_ASKPASS", "/usr/libexec/terminal9-network/askpass", 1);
             auth_rc = system("sudo -A -k -p 'Terminal9: launch Terminal9 (sudo password): ' -v");

@@ -1,6 +1,14 @@
 # Changelog
 
 
+## 3.9.18
+
+- The launch gate now claims the tty foreground itself before sudo
+  prompts and hands it back after: a `terminal9 … &` launch (e.g. from a
+  plugin function that still backgrounds the call) no longer leaves the
+  sudo prompt SIGTTIN-stopped and invisible — the password prompt shows
+  in the pane either way.
+
 ## 3.9.17
 
 - Always-on sudo ticket watcher (`terminal9-ticket-watch`, a
