@@ -176,7 +176,9 @@ Commands
                      for the next N minutes — sudo, plugin commands and
                      networkctl stop prompting while active (the ticket is
                      refreshed each prompt; an idle pane can lapse early
-                     under sudo's own timeout)
+                     under sudo's own timeout). WARNING: tickets are
+                     per-user — every process under your account can sudo
+                     silently while the window is open, not just terminal9
   9passwordo         Turn 9passwordx off: drop the cached sudo
                      credentials immediately
   9signed-on         Require helper hash verification before history unlock (default)

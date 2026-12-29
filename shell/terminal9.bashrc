@@ -271,12 +271,15 @@ _9passwordx_deadline=
     printf '%s\n' "$_9passwordx_deadline" > "$f"
     if [[ ! -f $p ]] || ! kill -0 "$(<"$p")" 2>/dev/null; then
         # The enforcer dies when the last terminal9 window exits: a
-        # credential window must not outlive the app itself.
+        # credential window must not outlive the app itself. The match is
+        # on the full command line — comm-based pgrep would also count
+        # --history-session / --history-edit-session coprocesses, which can
+        # outlive their window.
         setsid bash -c '
             f=$1 p=$2
             echo $$ > "$p"
             while :; do
-                pgrep -x -u "$USER" terminal9 >/dev/null 2>&1 || break
+                pgrep -f -u "$USER" "(^|/)terminal9( --ram-instance)?$" >/dev/null 2>&1 || break
                 d=$(cat "$f" 2>/dev/null) || break
                 case $d in ""|*[!0-9]*) break;; esac
                 now=$(date +%s)
@@ -290,6 +293,10 @@ _9passwordx_deadline=
         disown
     fi
     printf '9passwordx: sudo password cached for %s minute(s).\n' "$1"
+    printf '9passwordx: warning — sudo tickets are per-user, not per-app: ANY\n'
+    printf 'process running as %s (other terminals, scripts, GUI apps) can sudo\n' "$USER"
+    printf 'without a password until the deadline, idle lapse, 9passwordo, or the\n'
+    printf 'last terminal9 window closing.\n'
 }
 # 9passwordo — turn 9passwordx off: kill the enforcer, drop the state
 # files, and remove the shared sudo record immediately.

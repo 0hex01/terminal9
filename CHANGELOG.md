@@ -1,6 +1,17 @@
 # Changelog
 
 
+## 3.9.15
+
+- `9passwordx` prints a scope warning: sudo timestamp records are
+  per-user, so every process under the account — not just terminal9 —
+  can sudo without a prompt while the credential window is open.
+- Fix: the last-window-death check counted `terminal9 --history-session`
+  coprocesses as windows (comm match), so a lingering history session
+  kept the sudo record alive after the last window closed. The enforcer
+  now matches the full command line and only counts real window
+  processes (`terminal9` / `terminal9 --ram-instance`).
+
 ## 3.9.14
 
 - All password entry now happens on the pane's own terminal — the GTK
