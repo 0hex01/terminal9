@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.9.23
+
+- README: document the apt repo as the preferred install method.
+
+
 
 ## 3.9.22
 

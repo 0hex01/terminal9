@@ -14,6 +14,15 @@ by
 
 # Terminal9
 
+## Install
+
+The preferred method of install is adding the apt repo and installing from it directly:
+
+```sh
+curl -fsSL https://0hex01.github.io/0hex01-apt-repo/install.sh | sudo bash
+sudo apt install terminal9
+```
+
 Terminal9 is a Linux terminal emulator written in C++ with GTK 3 and VTE. It
 supports tabs, nested split panes, scrollback, Bash history suggestions, and —
 new in 2.4, extended in 2.5 — per-pane network isolation with explicit
