@@ -1,6 +1,10 @@
 # Changelog
 
 
+## 3.9.22
+
+- README gains a fenced ASCII-art banner
+
 ## 3.9.20
 
 - The launch gate no longer uses `sudo -k`: a live cached ticket

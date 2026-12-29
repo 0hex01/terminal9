@@ -1,3 +1,17 @@
+```text
+|_   _|__ _ __ _ __ ___ (_)_ __   __ _| |/ _ \ 
+  | |/ _ \ '__| '_ ` _ \| | '_ \ / _` | | (_) |
+  | |  __/ |  | | | | | | | | | | (_| | |\__, |
+  |_|\___|_|  |_| |_| |_|_|_| |_|\__,_|_|  /_/ 
+
+by
+
+|  \/  (_) ___| |__   __ _  ___| | |  \/  | ___ / ___| |_   _ _ __ ___ 
+| |\/| | |/ __| '_ \ / _` |/ _ \ | | |\/| |/ __| |   | | | | | '__/ _ \
+| |  | | | (__| | | | (_| |  __/ | | |  | | (__| |___| | |_| | | |  __/
+|_|  |_|_|\___|_| |_|\__,_|\___|_| |_|  |_|\___|\____|_|\__,_|_|  \___|
+```
+
 # Terminal9
 
 Terminal9 is a Linux terminal emulator written in C++ with GTK 3 and VTE. It
@@ -58,7 +72,10 @@ folder, the installed plugin folder, an optional `TERMINAL9_PLUGIN_DIR`, and
 Files load alphabetically; a later directory replaces an earlier plugin with
 the same filename, and user plugins load last. Run
 `plugin /path/to/plugin.bash` to persistently copy and load it in the current
-pane. `list plugins` shows loaded plugins, and
+pane; when the file is provided by a packaged plugin the apt package is
+installed alongside so `apt upgrade` keeps it current. `adopt plugins` does the
+same for plugins already installed by file. `list plugins` shows loaded
+plugins, and
 `delete plugins` lets you select a persistent user plugin to remove. Deletion
 also removes sidecar files and plugin data declared in a cleanup manifest;
 project/system copies are not removed. Definitions already loaded remain

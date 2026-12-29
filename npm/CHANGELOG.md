@@ -1,6 +1,14 @@
 # Changelog
 
 
+## 3.9.20
+
+- The launch gate no longer uses `sudo -k`: a live cached ticket
+  (9passwordx) now covers window launches — plugin-spawned windows like
+  the 9lab dashboard and 9eval report no longer prompt per spawn, and
+  launches no longer invalidate the shared ticket for other panes. A
+  fresh password is still required when no ticket is valid.
+
 ## 3.9.19
 
 - Plugin windows now get working standard menus instead of a stripped
