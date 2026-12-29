@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.9.25
+
+- Native plugin ABI: `display_backend()` host call reports the GDK
+  backend (x11/wayland/broadway/quartz/win32) so graphical plugins can
+  adapt; takeover windows run on every GDK backend.
+
+
 ## 3.9.24
 
 - Republish so the npm package README carries the apt-repo install

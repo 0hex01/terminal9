@@ -65,6 +65,12 @@ typedef struct Terminal9NativeHostV1 {
     void (*set_context_menu_populator)(
         GtkWidget *window, Terminal9NativeContextMenuPopulateV1 populate,
         gpointer user_data);
+    /* Since 3.9.25: the GDK backend the window is running on — "x11",
+     * "wayland", "broadway", "quartz", "win32" or "other"/"none". Plugins
+     * that need display-specific facilities (XEmbed requires "x11") must
+     * check this — or the equivalent GDK_IS_*_DISPLAY test — before use;
+     * every backend supports ordinary widget takeover windows. */
+    const gchar *(*display_backend)(void);
 } Terminal9NativeHostV1;
 
 typedef struct Terminal9NativePluginV1 {

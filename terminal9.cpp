@@ -41,7 +41,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.24";
+static const char *TERMINAL9_VERSION = "3.9.25";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -2124,6 +2124,25 @@ static void native_show_message(GtkWidget *parent, const gchar *title,
     gtk_widget_show(dialog);
 }
 
+/* Any GDK backend runs a takeover window; only a few facilities are
+ * backend-bound (XEmbed needs X11). Report the backend by the display's
+ * class name so no backend-specific headers are needed. */
+static const gchar *native_display_backend(void)
+{
+    GdkDisplay *display = gdk_display_get_default();
+    if (!display)
+        return "none";
+    const gchar *type = G_OBJECT_TYPE_NAME(display);
+    if (!type)
+        return "other";
+    if (strstr(type, "X11"))      return "x11";
+    if (strstr(type, "Wayland"))  return "wayland";
+    if (strstr(type, "Broadway")) return "broadway";
+    if (strstr(type, "Quartz"))   return "quartz";
+    if (strstr(type, "Win32"))    return "win32";
+    return "other";
+}
+
 static bool native_plugin_id_is_valid(const gchar *id)
 {
     return id && *id &&
@@ -2148,6 +2167,7 @@ static void load_native_plugins()
     g_native_host.show_message = native_show_message;
     g_native_host.set_context_menu_populator =
         native_set_context_menu_populator;
+    g_native_host.display_backend = native_display_backend;
 
     std::vector<std::string> directories;
     auto add_directory = [&directories](const gchar *path) {
