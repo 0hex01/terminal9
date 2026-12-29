@@ -1,5 +1,268 @@
 # Changelog
 
+
+## 3.9.19
+
+- Plugin windows now get working standard menus instead of a stripped
+  bar: File gains a real Print item (prints the plugin's text view,
+  paginated through GtkPrintOperation), Edit gains Copy / Paste /
+  Select All routed to the focused widget (text view or editable,
+  with the VTE path as fallback) plus Preferences, and View gains the
+  zoom trio alongside Fullscreen.
+
+## 3.9.18
+
+- The launch gate now claims the tty foreground itself before sudo
+  prompts and hands it back after: a `terminal9 … &` launch (e.g. from a
+  plugin function that still backgrounds the call) no longer leaves the
+  sudo prompt SIGTTIN-stopped and invisible — the password prompt shows
+  in the pane either way.
+
+## 3.9.17
+
+- Always-on sudo ticket watcher (`terminal9-ticket-watch`, a
+  globally-enabled systemd --user service with a bashrc fallback spawn):
+  the shared `timestamp_type=global` record is now killed whenever NO
+  terminal9 window process exists — including records minted by plain
+  `sudo` in other terminals while terminal9 is closed.
+- Fix: `sudo -nK` is a usage error that silently does nothing — the old
+  `9passwordx` enforcer's record kill never actually ran, so neither the
+  deadline nor the last-window-close enforcement ever fired. The watcher
+  uses standalone `sudo -K`, which is a silent no-op on a missing record.
+- `9passwordx` no longer spawns a per-invocation enforcer; it just arms
+  the deadline file the watcher reads. `9passwordo` no longer kills the
+  watcher — it guards records for the whole session.
+
+## 3.9.16
+
+- The launch gate now probes the controlling terminal (`/dev/tty`)
+  instead of `isatty(stdin)`: plugin-spawned windows (9lab dashboard,
+  9eval reports, 9container windows, ClientWeb) keep the pane's session
+  until the gate passes, so the sudo prompt lands in the calling pane —
+  no GUI helper, and no silent SIGTTIN stop for backgrounded launches.
+  The askpass helper is now only for truly tty-less launches (desktop
+  icon, post-RAM-session reopen).
+- 9eval 1.2.3 / 9container 1.4 / clientweb 2.14 / 9lab 1.7.5 ship the
+  matching spawn-side fixes: no more `&`-detached or `setsid` window
+  launches (a backgrounded launcher's sudo prompt stopped unseen — this
+  is why `9eview` printed `[2] <pid>` and nothing else).
+
+## 3.9.15
+
+- `9passwordx` prints a scope warning: sudo timestamp records are
+  per-user, so every process under the account — not just terminal9 —
+  can sudo without a prompt while the credential window is open.
+- Fix: the last-window-death check counted `terminal9 --history-session`
+  coprocesses as windows (comm match), so a lingering history session
+  kept the sudo record alive after the last window closed. The enforcer
+  now matches the full command line and only counts real window
+  processes (`terminal9` / `terminal9 --ram-instance`).
+
+## 3.9.14
+
+- All password entry now happens on the pane's own terminal — the GTK
+  askpass helper is no longer used by the session gate (`9ram`/`9vm`/
+  `9sandbox`), the VM-disk unlock, or the sandbox network approval.
+  When no cached sudo ticket exists, sudo prompts directly on the
+  pane's tty, so `9passwordx` and sudo's shared timestamp record cover
+  every gate the same way. The network approval hands the tty's
+  foreground process group to the sudo prompt (and restores it after)
+  so a sandboxed app can't swallow the password; Ctrl+C cancels it.
+- The `askpass` helper remains installed solely for launching
+  `terminal9` without a terminal (desktop icon / launcher), where no
+  tty exists to prompt on.
+
+## 3.9.13
+
+- `9passwordx` now dies when the last terminal9 window closes: the
+  detached enforcer polls for any terminal9 process and removes the
+  shared sudo record when none remain — a credential window no longer
+  survives an app restart. Deadline enforcement still caps the window at
+  N minutes even if sudo activity elsewhere refreshes the record
+
+## 3.9.12
+
+
+## 3.9.12
+
+- fix upgrades killing the running window: postinst restarted
+  terminal9-network.socket, and every pane shell lives inside a
+  per-connection broker service cgroup bound to that socket — the restart
+  stopped every broker and closed every pane. postinst now uses `start`,
+  which is a no-op when the socket is already active
+
+## 3.9.11
+
+
+## 3.9.11
+
+- new `9passwordo` command: turns a `9passwordx` window off — kills the
+  deadline enforcer and removes the shared sudo record immediately so
+  sudo prompts again
+- silence the `setsid` job-completion notice `9passwordx` printed (the whole
+  enforcer script dumped to the pane): `disown` the launch and let the
+  detached enforcer record its own pid, so re-runs no longer spawn
+  duplicate enforcers
+
+## 3.9.10
+
+
+## 3.9.10
+
+- fix `9passwordx` never caching credentials: `sudo -k -v` prompts but does
+  not store a timestamp record (the -k "ignore cached credentials" rule
+  also suppresses the timestamp write). Now runs a bare `sudo -k` to
+  invalidate any existing record — still always prompts — followed by
+  `sudo -v`, which actually records the timestamp
+
+## 3.9.9
+
+- the package now ships `/etc/sudoers.d/terminal9-tickets`
+  (`Defaults timestamp_type=global`): one sudo timestamp record per user
+  covers every pane, helper and plugin process — a `9passwordx` window
+  applies system-wide instead of per-pane. postinst validates the drop-in
+  with `visudo -c` and removes it if it fails
+- `9passwordx` deadline is now enforced by a detached process that removes
+  the sudo record at expiry, so the window cannot be extended past N
+  minutes by sudo activity in other panes; an idle pane still lapses via
+  sudo's own timestamp_timeout since the prompt-hook refresh only runs on
+  activity
+
+## 3.9.8
+
+- `terminal9` now requires a fresh sudo password at launch before the
+  window loads (deliberately ignores cached credentials; askpass GUI
+  used when there is no tty)
+- new `9passwordx <minutes>` pane function: validates the sudo password
+  once, then a prompt hook refreshes the pane's sudo ticket until the
+  deadline (the ticket is then removed). Works with sudo's default
+  ppid-keyed timestamps — covers sudo, plugin commands, and
+  terminal9-networkctl disable/enable in that pane
+- `terminal9-networkctl` is also a pane function that runs the privileged
+  re-exec through the shell so it shares the pane's sudo ticket
+- cached sudo credentials are now honored everywhere they were previously
+  invalidated: `terminal9-networkctl disable/enable`, network approval
+  (`launch.py`), sandbox/VM/RAM session auth (`session-auth.py`), VM key
+  export (`vm-session.py`), and `9signed-on`/`9signed-off` — each falls
+  back to its normal prompt when no valid timestamp exists. The Bash
+  history unlock (`history.bash`, `9history`) still requires fresh
+  verification
+
+## 3.9.6
+
+- terminal9-networkctl disable/enable now prompts for the sudo password in
+  the terminal instead of the askpass GUI window
+- plugin deb removal (apt remove) now also runs the plugin cleanup manifest,
+  deleting the seeded ~/.config plugin files like `delete plugins` does
+
+## 3.9.5
+
+- 9help no longer hardcodes the 9container command list: plugin help now
+  appends only while the plugin is loaded in the pane, via the
+  TERMINAL9_9HELP_SECTIONS dispatcher convention documented in
+  ABI_PLUGIN.md (the same mechanism 9lab, ssh, putty and clientweb use).
+
+## 3.9.4
+
+- 9help documents the 9container plugin commands and now prints *.9help
+  fragments shipped beside plugin loaders, so plugins can extend help
+  output without patching the core script. Files that had never been
+  scanned by 9eval (extensionless helpers: 9apt, 9install, pane-command,
+  history-helper, the 9* shell scripts) got their first hardening pass:
+  set -u added to the POSIX-sh helpers and per-item loop work annotated.
+
+## 3.9.3
+
+- Performance + error-handling hardening pass (9eval): per-iteration
+  os.path/stat calls hoisted or batched in the network helpers, literal
+  membership tests moved to frozensets, plugin-loader loops no longer
+  spawn awk/grep per row, and vm-session.py split under the 800-line
+  threshold. Error guards added to the remaining unguarded own scripts.
+
+## 3.9.2
+
+- Shell hardening pass (9eval): all privileged calls in the plugin loader
+  route through a single audited _t9_sudo helper; recursive deletes now
+  guard against empty/root paths; intentional glob expansions and the
+  elevated-call boundary are annotated.
+
+## 3.9.1
+
+- Rebuilt as 3.9.1 so installs that already received 3.9 upgrade cleanly via
+  apt (the deb content is unchanged: original splash, new app icon).
+
+## 3.9
+
+- App icon: the desktop entry now ships its own icon (new Terminal9 mark,
+  hicolor 512x512) instead of the generic utilities-terminal system icon.
+
+## 3.8
+
+- Pane commands and shell helpers that take arguments now print real-world
+  usage examples alongside the usage line (9private, 9sandbox-net, 9netns,
+  9vm, 9gui, 9paste).
+
+## 3.7
+
+- plugin <file> now adopts the matching apt package automatically instead of
+  prompting, so plugins installed through the plugin command are managed by
+  apt upgrade by default. A failed apt install (offline, repo missing) still
+  falls back to the plain file copy.
+
+## 3.6
+
+- plugin <file> now recognizes loaders provided by packaged plugins (via the
+  new /usr/share/terminal9/plugin-packages registry) and offers to install
+  the apt package instead of copying the file, so plugins installed through
+  the plugin command are managed by dpkg and kept current by apt upgrade.
+  The file itself is still installed either way; the apt step only adds
+  package tracking. `adopt plugins` scans the user plugin dir and installs
+  the matching packages so plugins installed by file on older releases
+  become managed too.
+
+## 3.5
+
+- delete plugins now unregisters the plugin from the pane loaded and seen
+  registries, so list plugins no longer shows deleted plugins as
+  [removed] and a later reinstall auto-loads again.
+
+## 3.4
+
+- Pane network mode (terminal9-networkctl enable/disable) is persisted in
+  the pane dir and restored on broker re-attach, so a pane keeps its
+  approval setting across terminal9 reinstalls instead of resetting to
+  gated.
+
+## 3.3
+
+- `delete plugins` now retries failed removals with `sudo` (root-owned
+  artifacts left by package postinsts, e.g. fetched runtimes), listing the
+  exact paths and falling back to a printed manual command.
+
+## 3.2
+
+- `delete plugins` now offers to `apt purge` the owning plugin package
+  (resolved through `/usr/lib/terminal9-plugins/` ownership) so a deleted
+  plugin no longer shows as still installed to apt. It also lists orphaned
+  plugin packages whose loader was already removed (purge-only rows), removes
+  plugin data from both `~/.config/terminal9/plugin-data/` and
+  `${XDG_DATA_HOME:-~/.local/share}/terminal9/`, and understands two new
+  cleanup-manifest kinds: `glob` (patterns inside the plugin dir, e.g.
+  versioned sidecars) and `homefile` (one file relative to `$HOME`, e.g.
+  `.putty/sessions/localdemo`).
+- The plugin framework file is watched alongside the plugins directory:
+  upgrades to `plugin`, `delete`, `reload`, and the watcher itself reach
+  already-open panes automatically (and via `reload plugins`), without
+  re-running plugin loaders' side effects.
+- Keep pane networking alive across a `terminal9-network` broker restart (for
+  example while `apt install --reinstall terminal9` runs inside a pane):
+  per-pane nft queues now carry the `bypass` verdict flag so outbound traffic
+  flows unfiltered while the broker is down instead of stalling forever, and
+  each cgroup pane spawns a reattach watcher that re-registers its gate with
+  the new broker over a new `A` handshake (verified by cgroup membership) and
+  respawns the approval monitor. Pane shells no longer need to be closed or
+  dropped out of their cgroup after a reinstall.
+
 ## 3.1
 
 - Blink `Loading`, `Opening`, `Saving`, and `Pausing` at the terminal cursor without adding text to scrollback.
