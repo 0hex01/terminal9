@@ -1,7 +1,7 @@
 # Changelog
 
 
-## 3.9.7
+## 3.9.8
 
 - `terminal9` now requires a fresh sudo password at launch before the
   window loads (deliberately ignores cached credentials; askpass GUI
