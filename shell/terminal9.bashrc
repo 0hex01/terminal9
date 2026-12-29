@@ -242,4 +242,52 @@ ble/function#advice around ble/widget/default/accept-line '
     ble/function#advice/do
 '
 
+# 9passwordx N — keep sudo credentials cached for N minutes in this pane.
+# A function (not a script) so `sudo -v`'s timestamp record keys to the pane
+# shell: sudo's default timestamp_type=ppid shares records only among
+# processes with the same parent. A prompt hook refreshes the ticket while
+# the window is open and removes it when the deadline passes.
+_9passwordx_deadline=
+9passwordx() {
+    case ${1-} in
+        ''|*[!0-9]*)
+            printf '%s\n' 'Usage: 9passwordx <minutes>' \
+                'Asks for your sudo password once, then keeps it cached' \
+                'for the next N minutes.' >&2
+            return 2 ;;
+    esac
+    (( $1 >= 1 )) || {
+        printf '9passwordx: minutes must be a positive integer.\n' >&2; return 2; }
+    /usr/bin/sudo -k -p "Terminal9: cache sudo credentials for $1 minute(s) (sudo password): " -v || return 1
+    _9passwordx_deadline=$(( $(date +%s) + $1 * 60 ))
+    printf '9passwordx: sudo password cached for %s minute(s) in this pane.\n' "$1"
+}
+_9passwordx_tick() {
+    [[ -n $_9passwordx_deadline ]] || return 0
+    if (( $(date +%s) < _9passwordx_deadline )); then
+        /usr/bin/sudo -n -v 2>/dev/null
+    else
+        /usr/bin/sudo -nK 2>/dev/null
+        _9passwordx_deadline=
+        printf '9passwordx: sudo credential window expired.\n'
+    fi
+}
+PROMPT_COMMAND+=('_9passwordx_tick')
+
+# Run networkctl's privileged re-exec from the pane shell so the sudo call
+# shares the pane's timestamp record — a subprocess-launched sudo would key
+# to the helper's transient PID and always miss the 9passwordx ticket.
+terminal9-networkctl() {
+    case ${1-} in
+        disable|enable)
+            if (( EUID != 0 )) && [[ ${TERMINAL9_SANDBOX-} != 1 ]]; then
+                /usr/bin/sudo -p "Terminal9: $1 network approval for this pane (sudo password): " -- \
+                    env "TERMINAL9_MODE_SOCK=${TERMINAL9_MODE_SOCK-}" \
+                    /usr/local/bin/terminal9-networkctl "$@"
+                return $?
+            fi ;;
+    esac
+    command /usr/local/bin/terminal9-networkctl "$@"
+}
+
 ble-attach

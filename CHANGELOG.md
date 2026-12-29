@@ -6,10 +6,13 @@
 - `terminal9` now requires a fresh sudo password at launch before the
   window loads (deliberately ignores cached credentials; askpass GUI
   used when there is no tty)
-- new `9passwordx <minutes>` command: validates the sudo password once in
-  the terminal, then a detached keepalive refreshes the cached credentials
-  until the time expires or the pane closes — sudo stops prompting for
-  the duration
+- new `9passwordx <minutes>` pane function: validates the sudo password
+  once, then a prompt hook refreshes the pane's sudo ticket until the
+  deadline (the ticket is then removed). Works with sudo's default
+  ppid-keyed timestamps — covers sudo, plugin commands, and
+  terminal9-networkctl disable/enable in that pane
+- `terminal9-networkctl` is also a pane function that runs the privileged
+  re-exec through the shell so it shares the pane's sudo ticket
 - cached sudo credentials are now honored everywhere they were previously
   invalidated: `terminal9-networkctl disable/enable`, network approval
   (`launch.py`), sandbox/VM/RAM session auth (`session-auth.py`), VM key

@@ -24,7 +24,6 @@ shell/blesh/ble.sh: $(BLSH_ARCHIVE) $(BLSH_PATCH)
 install: terminal9
 	for name in 9private 9clear 9sandbox 9vm 9vm-gui 9vmopen 9vmdelete 9vmpause 9pause vmpause 9vm-pause 9netns 9sandbox-net 9save 9open 9delete; do install -Dm755 network/pane-command "$(DESTDIR)$(PREFIX)/bin/$$name"; done
 	install -Dm755 shell/9ram "$(DESTDIR)$(PREFIX)/bin/9ram"
-	install -Dm755 shell/9passwordx "$(DESTDIR)$(PREFIX)/bin/9passwordx"
 	install -Dm755 shell/9paste "$(DESTDIR)$(PREFIX)/bin/9paste"
 	install -Dm755 shell/9gui "$(DESTDIR)$(PREFIX)/bin/9gui"
 	install -Dm755 shell/9history "$(DESTDIR)$(PREFIX)/bin/9history"
