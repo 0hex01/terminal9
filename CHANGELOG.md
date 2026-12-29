@@ -1,6 +1,20 @@
 # Changelog
 
 
+## 3.9.16
+
+- The launch gate now probes the controlling terminal (`/dev/tty`)
+  instead of `isatty(stdin)`: plugin-spawned windows (9lab dashboard,
+  9eval reports, 9container windows, ClientWeb) keep the pane's session
+  until the gate passes, so the sudo prompt lands in the calling pane —
+  no GUI helper, and no silent SIGTTIN stop for backgrounded launches.
+  The askpass helper is now only for truly tty-less launches (desktop
+  icon, post-RAM-session reopen).
+- 9eval 1.2.3 / 9container 1.4 / clientweb 2.14 / 9lab 1.7.5 ship the
+  matching spawn-side fixes: no more `&`-detached or `setsid` window
+  launches (a backgrounded launcher's sudo prompt stopped unseen — this
+  is why `9eview` printed `[2] <pid>` and nothing else).
+
 ## 3.9.15
 
 - `9passwordx` prints a scope warning: sudo timestamp records are

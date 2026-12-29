@@ -34,13 +34,14 @@
 #include <termios.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <vector>
 #include "history_store.hpp"
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.15";
+static const char *TERMINAL9_VERSION = "3.9.16";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -3575,11 +3576,16 @@ int main(int argc, char **argv)
     }
     bool ram_instance = argc == 2 && !strcmp(argv[1], "--ram-instance");
     // Fresh sudo verification before the terminal loads: -k ignores any
-    // cached ticket (9passwordx does not cover app launch). Without a tty
-    // (desktop icon) the askpass GUI supplies the prompt instead.
+    // cached ticket (9passwordx does not cover app launch). sudo needs a
+    // controlling terminal for the prompt — plugin-spawned windows keep the
+    // pane's session until this gate passes, so /dev/tty resolves to the
+    // pane; without a tty at all (desktop icon) the askpass GUI supplies
+    // the prompt instead.
     if (!ram_instance && !clientweb_embed_mode && geteuid() != 0) {
         int auth_rc;
-        if (isatty(STDIN_FILENO)) {
+        int ctty_fd = open("/dev/tty", O_RDWR | O_CLOEXEC);
+        if (ctty_fd >= 0) {
+            close(ctty_fd);
             auth_rc = system("sudo -k -p 'Terminal9: launch Terminal9 (sudo password): ' -v");
         } else {
             setenv("SUDO_ASKPASS", "/usr/libexec/terminal9-network/askpass", 1);
