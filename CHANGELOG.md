@@ -6,6 +6,10 @@
   /usr/share/icons/hicolor/512x512/apps/terminal9.png and the About
   dialog now sets logo-icon-name so it shows the same icon. The startup
   splash artwork is unchanged.
+- 9history: the locked-mode "u unlock" key was unreachable — the
+  locked-state guard consumed every key before the u handler ran. The u
+  branch now sits above the guard, so pressing u in the locked browser
+  runs the sudo unlock flow as the menu advertises.
 
 ## 3.9.30
 

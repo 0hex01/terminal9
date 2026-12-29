@@ -281,21 +281,6 @@ def browse(stdscr, state, open_history):
             selected = min(max(0, len(shown) - 1), selected + max(1, height - 3))
         elif key == curses.KEY_PPAGE:
             selected = max(0, selected - max(1, height - 3))
-        elif state["locked"]:
-            continue
-        elif key == ord("c"):
-            prompt = "Clear ALL encrypted and legacy history permanently? Press y to confirm."
-            stdscr.addnstr(height - 1, 0, prompt, max(0, width - 1), curses.A_BOLD)
-            stdscr.refresh()
-            if stdscr.getch() == ord("y"):
-                return CLEAR_ALL
-            message = "Clear-all cancelled."
-        elif key == ord("d") and shown:
-            index = shown[selected]
-            removed.add(index)
-            undo.append(index)
-            selected = min(selected, max(0, len(shown) - 2))
-            message = "Marked for deletion. Press s to save or u to undo."
         elif key == ord("u"):
             if state["locked"]:
                 message = "Authenticating — enter your sudo password."
@@ -322,6 +307,21 @@ def browse(stdscr, state, open_history):
             elif undo:
                 removed.discard(undo.pop())
                 message = "Last deletion restored."
+        elif state["locked"]:
+            continue
+        elif key == ord("c"):
+            prompt = "Clear ALL encrypted and legacy history permanently? Press y to confirm."
+            stdscr.addnstr(height - 1, 0, prompt, max(0, width - 1), curses.A_BOLD)
+            stdscr.refresh()
+            if stdscr.getch() == ord("y"):
+                return CLEAR_ALL
+            message = "Clear-all cancelled."
+        elif key == ord("d") and shown:
+            index = shown[selected]
+            removed.add(index)
+            undo.append(index)
+            selected = min(selected, max(0, len(shown) - 2))
+            message = "Marked for deletion. Press s to save or u to undo."
         elif key == ord("s"):
             if not removed and not migration_pending:
                 return []
