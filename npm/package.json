@@ -5,11 +5,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0hex01/terminal9-3.9.6.git"
+    "url": "git+https://github.com/0hex01/terminal9-3.9.7.git"
   },
   "homepage": "https://terminal9.neocities.org",
   "bugs": {
-    "url": "https://github.com/0hex01/terminal9-3.9.6/issues"
+    "url": "https://github.com/0hex01/terminal9-3.9.7/issues"
   },
   "keywords": [
     "terminal",
@@ -26,7 +26,7 @@
     "x64"
   ],
   "files": [
-    "terminal9_3.9.6_amd64.deb",
+    "terminal9_3.9.7_amd64.deb",
     "README.md",
     "ABI_PLUGIN.md",
     "PLUGINS.md",
