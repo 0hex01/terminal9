@@ -3776,30 +3776,22 @@ int main(int argc, char **argv)
         system("sudo -k 2>/dev/null");
         int auth_rc;
         int ctty_fd = open("/dev/tty", O_RDWR | O_CLOEXEC);
-        if (ctty_fd >= 0) {
-            // A backgrounded caller (`terminal9 … &` from a plugin) leaves
-            // this process group behind the tty's foreground group — sudo's
-            // password read would hit SIGTTIN and stop silently. Claim the
-            // foreground for the prompt, then hand it back.
-            sigset_t block, oldmask;
-            sigemptyset(&block);
-            sigaddset(&block, SIGTTOU);
-            sigaddset(&block, SIGTTIN);
-            sigprocmask(SIG_BLOCK, &block, &oldmask);
-            pid_t prev_fg = tcgetpgrp(ctty_fd);
-            bool stole_fg = prev_fg != getpgrp() &&
-                            tcsetpgrp(ctty_fd, getpgrp()) == 0;
+        // Only a FOREGROUND caller may prompt on the tty. A backgrounded
+        // caller (`terminal9 … &`, plugin window launches) sits in an
+        // orphaned pane process group — the GUI lives in another session —
+        // so stealing tty foreground makes the kernel HUP the whole group
+        // the moment a member stops on SIGTTIN: that storm killed the pane's
+        // history-unlock sudo mid-read and its monitor (which then
+        // cgroup-killed the pane). Route those prompts through the GUI
+        // askpass instead; it never touches the tty.
+        pid_t pane_fg = ctty_fd >= 0 ? tcgetpgrp(ctty_fd) : -1;
+        if (ctty_fd >= 0 && (pane_fg < 0 || pane_fg == getpgrp())) {
             auth_rc = system("sudo -p 'Terminal9: launch Terminal9 (sudo password): ' -v");
-            if (stole_fg) {
-                tcsetpgrp(ctty_fd, prev_fg);
-                kill(-prev_fg, SIGCONT);
-            }
-            sigprocmask(SIG_SETMASK, &oldmask, nullptr);
-            close(ctty_fd);
         } else {
             setenv("SUDO_ASKPASS", "/usr/libexec/terminal9-network/askpass", 1);
             auth_rc = system("sudo -A -p 'Terminal9: launch Terminal9 (sudo password): ' -v");
         }
+        if (ctty_fd >= 0) close(ctty_fd);
         if (auth_rc != 0) return 1;
     }
     // detach into the background: running `terminal9` opens a window and

@@ -18,6 +18,14 @@
   control socket, and getting the pane's whole cgroup SIGKILLed mid-
   prompt. Also logs monitor crashes and broker exit reasons (lease-eof /
   control-eof / exception) to broker.log.
+- Launch gate no longer steals tty foreground for backgrounded callers
+  (plugin window launches): pane process groups are orphaned — the GUI
+  parent lives in another session — so a fg swap made the kernel HUP the
+  whole group once a member stopped on SIGTTIN. That storm killed the
+  pane's history-unlock sudo mid-read (sudo EIO / "conversation failed"),
+  killed the monitor, and the broker then SIGKILLed the pane's cgroup.
+  Backgrounded launches now prompt through the GUI askpass instead, which
+  also stops the storm eating armed 9passwordx tickets between windows.
 - The memory-only notice now points at a real escape hatch: `9history` in a
   locked pane re-runs the spawn unlock in-shell (a child process can't
   inject history into its parent), then falls through to the browser.
