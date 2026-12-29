@@ -3,6 +3,13 @@ set -e
 case "$1" in
   configure)
     /usr/bin/9signed-status --refresh
+    # Shared sudo timestamp record (timestamp_type=global) for 9passwordx.
+    # If the drop-in fails visudo validation, drop it rather than break sudo.
+    if [ -f /etc/sudoers.d/terminal9-tickets ]; then
+      chmod 440 /etc/sudoers.d/terminal9-tickets
+      /usr/sbin/visudo -cf /etc/sudoers.d/terminal9-tickets >/dev/null 2>&1 || \
+        rm -f /etc/sudoers.d/terminal9-tickets
+    fi
     rm -f /usr/share/terminal9/plugins/clientweb-terminal9.bash
     /usr/sbin/setcap cap_sys_admin,cap_setpcap=ep /usr/libexec/terminal9-network/enter 2>/dev/null || \
       echo "terminal9: warning: could not set capabilities on enter; isolated panes will not work" >&2

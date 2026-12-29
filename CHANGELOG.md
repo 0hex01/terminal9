@@ -1,6 +1,19 @@
 # Changelog
 
 
+## 3.9.9
+
+- the package now ships `/etc/sudoers.d/terminal9-tickets`
+  (`Defaults timestamp_type=global`): one sudo timestamp record per user
+  covers every pane, helper and plugin process — a `9passwordx` window
+  applies system-wide instead of per-pane. postinst validates the drop-in
+  with `visudo -c` and removes it if it fails
+- `9passwordx` deadline is now enforced by a detached process that removes
+  the sudo record at expiry, so the window cannot be extended past N
+  minutes by sudo activity in other panes; an idle pane still lapses via
+  sudo's own timestamp_timeout since the prompt-hook refresh only runs on
+  activity
+
 ## 3.9.8
 
 - `terminal9` now requires a fresh sudo password at launch before the

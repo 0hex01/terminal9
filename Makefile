@@ -102,6 +102,10 @@ package: network/enter
 	tar -C "$(CURDIR)/pkg" --owner=0 --group=0 -czf "$(CURDIR)/guest-payload.tar.gz" usr etc
 	install -Dm644 "$(CURDIR)/guest-payload.tar.gz" "$(CURDIR)/pkg/usr/share/terminal9/guest-payload.tar.gz"
 	rm -f "$(CURDIR)/guest-payload.tar.gz"
+	# Host-only sudoers drop-in (installed after the guest-payload tar so it
+	# never reaches guests): one sudo timestamp record per user, so a
+	# 9passwordx window covers every pane, helper and plugin process.
+	install -Dm440 terminal9-tickets "$(CURDIR)/pkg/etc/sudoers.d/terminal9-tickets"
 	dpkg-deb --root-owner-group --build pkg .
 
 tests/selection: tests/selection.cpp terminal9.cpp terminal9-prefs.cpp terminal9-settings.h history_crypto.hpp history_store.hpp plugins/terminal9-native-plugin.h

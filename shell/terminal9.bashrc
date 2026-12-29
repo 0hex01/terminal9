@@ -242,11 +242,13 @@ ble/function#advice around ble/widget/default/accept-line '
     ble/function#advice/do
 '
 
-# 9passwordx N — keep sudo credentials cached for N minutes in this pane.
-# A function (not a script) so `sudo -v`'s timestamp record keys to the pane
-# shell: sudo's default timestamp_type=ppid shares records only among
-# processes with the same parent. A prompt hook refreshes the ticket while
-# the window is open and removes it when the deadline passes.
+# 9passwordx N — keep sudo credentials cached for N minutes on this machine.
+# The package ships /etc/sudoers.d/terminal9-tickets (timestamp_type=global)
+# so one timestamp record covers every pane, helper and plugin process.
+# A prompt hook refreshes the record while this pane stays active — an idle
+# pane stops refreshing and sudo's own timestamp_timeout lapses the record.
+# A detached enforcer kills the record at the deadline so the window cannot
+# be extended past N minutes by sudo activity anywhere else.
 _9passwordx_deadline=
 9passwordx() {
     case ${1-} in
@@ -260,7 +262,24 @@ _9passwordx_deadline=
         printf '9passwordx: minutes must be a positive integer.\n' >&2; return 2; }
     /usr/bin/sudo -k -p "Terminal9: cache sudo credentials for $1 minute(s) (sudo password): " -v || return 1
     _9passwordx_deadline=$(( $(date +%s) + $1 * 60 ))
-    printf '9passwordx: sudo password cached for %s minute(s) in this pane.\n' "$1"
+    local f=/tmp/9passwordx-$EUID.deadline p=/tmp/9passwordx-$EUID.pid
+    printf '%s\n' "$_9passwordx_deadline" > "$f"
+    if [[ ! -f $p ]] || ! kill -0 "$(<"$p")" 2>/dev/null; then
+        setsid bash -c '
+            f=$1 p=$2
+            while :; do
+                d=$(cat "$f" 2>/dev/null) || break
+                case $d in ""|*[!0-9]*) break;; esac
+                now=$(date +%s)
+                (( now >= d )) && break
+                sleep $(( d - now ))
+            done
+            /usr/bin/sudo -nK 2>/dev/null
+            rm -f "$f" "$p"
+        ' _ "$f" "$p" &
+        echo $! > "$p"
+    fi
+    printf '9passwordx: sudo password cached for %s minute(s).\n' "$1"
 }
 _9passwordx_tick() {
     [[ -n $_9passwordx_deadline ]] || return 0
