@@ -3,12 +3,11 @@
 
 ## 3.9.13
 
-- `9passwordx` now dies with its window: the detached enforcer watches
-  the owning terminal9 pid (TERM9_OWNER, stamped into every pane env) and
-  removes the shared sudo record when the window exits — a credential
-  window no longer survives an app restart. Deadline enforcement still
-  caps the window at N minutes even if sudo activity elsewhere refreshes
-  the record
+- `9passwordx` now dies when the last terminal9 window closes: the
+  detached enforcer polls for any terminal9 process and removes the
+  shared sudo record when none remain — a credential window no longer
+  survives an app restart. Deadline enforcement still caps the window at
+  N minutes even if sudo activity elsewhere refreshes the record
 
 ## 3.9.12
 

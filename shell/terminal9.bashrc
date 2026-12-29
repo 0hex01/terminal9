@@ -270,14 +270,13 @@ _9passwordx_deadline=
     local f=/tmp/9passwordx-$EUID.deadline p=/tmp/9passwordx-$EUID.pid
     printf '%s\n' "$_9passwordx_deadline" > "$f"
     if [[ ! -f $p ]] || ! kill -0 "$(<"$p")" 2>/dev/null; then
-        # The enforcer also watches the owning window's pid (TERM9_OWNER is
-        # stamped into every pane env): window death ends the window early.
+        # The enforcer dies when the last terminal9 window exits: a
+        # credential window must not outlive the app itself.
         setsid bash -c '
-            f=$1 p=$2 o=$3
+            f=$1 p=$2
             echo $$ > "$p"
             while :; do
-                read -r c < "/proc/$o/comm" 2>/dev/null || break
-                [[ $c == terminal9* ]] || break
+                pgrep -x -u "$USER" terminal9 >/dev/null 2>&1 || break
                 d=$(cat "$f" 2>/dev/null) || break
                 case $d in ""|*[!0-9]*) break;; esac
                 now=$(date +%s)
@@ -287,7 +286,7 @@ _9passwordx_deadline=
             done
             /usr/bin/sudo -nK 2>/dev/null
             rm -f "$f" "$p"
-        ' _ "$f" "$p" "${TERM9_OWNER:-$$}" >/dev/null 2>&1 &
+        ' _ "$f" "$p" >/dev/null 2>&1 &
         disown
     fi
     printf '9passwordx: sudo password cached for %s minute(s).\n' "$1"
