@@ -23,8 +23,11 @@ _terminal9_history_key() {
         trap 'exit 1' INT TERM HUP
         # Drop input queued while the pane was busy (a buffered Enter reads
         # as an empty password; a queued Esc cancels instantly once intr is
-        # ^[). Drained before intr changes so Esc bytes cannot signal yet.
-        while IFS= read -r -t 0 -n 1 _ </dev/tty; do :; done
+        # ^[). tcflush, not read: canonically-buffered input without a
+        # newline is invisible to read/select yet still delivers once sudo
+        # flips the tty raw. Drained before intr changes so Esc bytes
+        # cannot signal yet.
+        /usr/bin/python3 -c 'import termios; termios.tcflush(0, termios.TCIFLUSH)' </dev/tty 2>/dev/null || true
         /usr/bin/stty isig intr '^[' </dev/tty || exit 1
         printf '%s\n' "$token" | /usr/bin/sudo -k -p 'Unlock Terminal9 history (press Esc to cancel; sudo password for %p): ' -- "$helper"
     )

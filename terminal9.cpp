@@ -41,7 +41,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.27";
+static const char *TERMINAL9_VERSION = "3.9.28";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 

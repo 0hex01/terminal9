@@ -5,7 +5,6 @@ import fcntl
 import hashlib
 import os
 import re
-import select
 import shutil
 import stat
 import subprocess
@@ -169,10 +168,10 @@ def unlock(binary):
     old = termios.tcgetattr(fd)
     # Drop input queued before the prompt: a buffered Enter reads as an
     # empty password; a queued Esc would cancel instantly once intr is ^[.
-    # Drained while intr is still ^C so Esc bytes cannot signal yet.
-    while select.select([fd], [], [], 0)[0]:
-        if not os.read(fd, 4096):
-            break
+    # tcflush, not select+read: canonically-buffered input without a newline
+    # is invisible to select yet still delivers once sudo flips the tty raw.
+    # Flushed while intr is still ^C so Esc bytes cannot signal yet.
+    termios.tcflush(fd, termios.TCIFLUSH)
     changed = termios.tcgetattr(fd)
     changed[3] |= termios.ISIG
     changed[6][termios.VINTR] = b"\x1b"

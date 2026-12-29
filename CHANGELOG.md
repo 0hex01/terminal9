@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.9.28
+
+- History unlock now flushes the tty input queue with tcflush(TCIFLUSH)
+  instead of a non-blocking read: canonically-buffered input without a
+  newline (a lone Esc or arrow key) is invisible to read/select, so it
+  survived the 3.9.27 drain and still fired VINTR the moment sudo
+  switched the tty to raw mode — the prompt appeared to skip on every
+  pane, not just Kodachi.
+
 ## 3.9.27
 
 - History unlock drains tty input queued before the sudo prompt: a
