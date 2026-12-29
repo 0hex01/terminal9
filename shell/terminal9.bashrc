@@ -260,7 +260,12 @@ _9passwordx_deadline=
     esac
     (( $1 >= 1 )) || {
         printf '9passwordx: minutes must be a positive integer.\n' >&2; return 2; }
-    /usr/bin/sudo -k -p "Terminal9: cache sudo credentials for $1 minute(s) (sudo password): " -v || return 1
+    # `sudo -k -v` prompts but does NOT store a credential record — the -k
+    # "ignore cached credentials" rule also suppresses the timestamp write.
+    # Invalidate first with a bare -k (no password needed), then -v always
+    # prompts and actually records the new timestamp.
+    /usr/bin/sudo -k
+    /usr/bin/sudo -p "Terminal9: cache sudo credentials for $1 minute(s) (sudo password): " -v || return 1
     _9passwordx_deadline=$(( $(date +%s) + $1 * 60 ))
     local f=/tmp/9passwordx-$EUID.deadline p=/tmp/9passwordx-$EUID.pid
     printf '%s\n' "$_9passwordx_deadline" > "$f"

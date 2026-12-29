@@ -1,6 +1,14 @@
 # Changelog
 
 
+## 3.9.10
+
+- fix `9passwordx` never caching credentials: `sudo -k -v` prompts but does
+  not store a timestamp record (the -k "ignore cached credentials" rule
+  also suppresses the timestamp write). Now runs a bare `sudo -k` to
+  invalidate any existing record — still always prompts — followed by
+  `sudo -v`, which actually records the timestamp
+
 ## 3.9.9
 
 - the package now ships `/etc/sudoers.d/terminal9-tickets`
