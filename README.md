@@ -94,6 +94,21 @@ until the current pane closes, and native modules unload when Terminal9
 restarts. See
 [`plugins/README.md`](plugins/README.md) and `plugins/example.bash`.
 
+Packaged plugins (`terminal9-*-plugin` debs) keep their payload under
+`/usr/lib/terminal9-plugins/<pkg>/` with small metadata files
+(`files.list`, `seeds.list`, `stale-loaders`, `<loader>.bash.manifest`).
+Their maintainer scripts are thin shims that exec
+`/usr/libexec/terminal9-plugin-maint`, so `apt install`, `apt upgrade`,
+and `apt remove` fully reconcile each user's
+`~/.config/terminal9/plugins/` — an upgrade first deletes files the new
+payload supersedes (old versioned loaders, stale manifests, replaced
+payload dirs), and a remove deletes every installed file plus declared
+data so the plugin disappears from `list plugins`/`delete plugins`.
+The pane plugin watcher reconciles the same mapping at each prompt:
+it restores missing payload files, drops stale loaders, and removes
+loaders and manifests whose package payload is gone. The packaging
+contract is documented in [`ABI_PLUGIN.md`](ABI_PLUGIN.md).
+
 Native plugins are in-process GTK modules with the `terminal9-native-plugin.h`
 ABI. Launch one with `TERMINAL9_WINDOW_PLUGIN=<id>`; it owns the whole window
 content and can build a complete application UI. They run with Terminal9's
@@ -160,7 +175,7 @@ grants.
 | `9netns` | Move pane into its own network namespace (pasta); `127.0.0.1` becomes pane-local |
 | `9netns off` | Return the pane to the host network |
 | `9gui <cmd>` | Run a program outside the pane's network cgroup (systemd user scope) so GUI apps and the local servers they spawn can accept inbound connections |
-| `9history` | Browse encrypted and legacy history; mark entries with `d`, save changes with `s`, clear all with `c` then `y`, or quit with `q` |
+| `9history` | Browse encrypted and legacy history; `u` unlocks a locked view (sudo password); mark entries with `d`, save with `s`, clear all with `c` then `y`, or quit with `q` |
 | `9sandbox` | Replace the pane with an offline bubblewrap sandbox; verify password first |
 | `9vm` | Replace the pane with a headless Debian VM using qcow2 and QEMU NAT; verify password first |
 | `9vm-gui` or `9vm gui` | Start a Debian desktop in QEMU and keep the serial console in the pane |
@@ -183,8 +198,11 @@ grants.
 Run `9history` in a Terminal9 pane to browse the combined legacy and encrypted
 history. Use Up/Down or Page Up/Page Down to scroll, `d` to mark the selected
 entry, `u` to undo the last mark, `s` to review and confirm changes, `c` then
-`y` to clear all history, or `q` to quit without saving. The command requests
-the history unlock password.
+`y` to clear all history, or `q` to quit without saving. When the pane's
+history session is not active the browser opens locked: the entry list stays
+hidden and `u` runs the sudo unlock flow for that browser view (the pane's
+own shell history stays locked until it re-authenticates); otherwise the
+command requests the history unlock password on entry.
 Already-open shells keep their in-memory history; deleted entries disappear
 from newly opened panes. Existing legacy history is shown as `[legacy]`.
 Saving confirms a migration into the encrypted vault, then clears the plaintext
@@ -280,6 +298,11 @@ enforcement for the privileged history helper (on by default). See
 
 ## Privacy and input safety
 
+- `9passwordx N` asks for the sudo password once and keeps the timestamp
+  armed for `N` minutes (default 60); while armed, pane spawns, window
+  launches, and other sudo gates ride the shared ticket silently — the
+  ticket-watch refreshes it every few seconds so it cannot lapse mid-window.
+  `9passwordo` disarms early and drops the ticket.
 - `9private on` disables scrollback in the pane and marks it **private**;
   `9private off` asks before re-enabling buffering. `9private status` reports
   the setting. `9clear` clears screen and scrollback.
