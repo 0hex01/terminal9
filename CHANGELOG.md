@@ -18,6 +18,9 @@
   control socket, and getting the pane's whole cgroup SIGKILLed mid-
   prompt. Also logs monitor crashes and broker exit reasons (lease-eof /
   control-eof / exception) to broker.log.
+- The memory-only notice now points at a real escape hatch: `9history` in a
+  locked pane re-runs the spawn unlock in-shell (a child process can't
+  inject history into its parent), then falls through to the browser.
 
 ## 3.9.28
 

@@ -175,7 +175,7 @@ _terminal9_history_open() {
         exec {_terminal9_history_in}>&- {_terminal9_history_out}<&-
         unset _terminal9_history_in _terminal9_history_out
         _terminal9_history_load "$legacy"
-        printf '%s\n' 'Terminal9: memory-only session; legacy history is RAM-only if available, encrypted history remains locked, and new commands will not be saved.' >&2
+        printf '%s\n' 'Terminal9: memory-only session; legacy history is RAM-only if available, encrypted history remains locked, and new commands will not be saved. Run 9history to unlock history at any time.' >&2
         return 0
     fi
     unset token

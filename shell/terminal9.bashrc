@@ -44,6 +44,17 @@ elif [[ $_terminal9_history_enabled && $_terminal9_history_file != /dev/null && 
     _terminal9_history_open "$_terminal9_legacy_file"
 fi
 unset _terminal9_legacy _terminal9_history_file _terminal9_history_enabled _terminal9_legacy_file
+# `9history` in a memory-only pane re-runs the spawn unlock so history loads
+# into THIS shell — a child process can't inject history into its parent.
+# In an unlocked pane it falls through to the curses browser binary.
+9history() {
+    if [[ ${TERMINAL9_HISTORY_SESSION_ACTIVE-} != 1 ]] &&
+       declare -F _terminal9_history_open >/dev/null; then
+        _terminal9_history_open "${TERMINAL9_LEGACY_HISTORY_FILE:-${HISTFILE:-$HOME/.bash_history}}"
+        [[ ${TERMINAL9_HISTORY_SESSION_ACTIVE-} == 1 ]] || return 0
+    fi
+    command 9history "$@"
+}
 
 # Format only interactive queries. Preserve raw output for pipes and scripts.
 _terminal9_wrap() {
