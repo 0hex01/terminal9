@@ -8,6 +8,7 @@ import re
 import shutil
 import stat
 import subprocess
+import time
 import sys
 import termios
 
@@ -157,12 +158,22 @@ def unlock(binary):
         stop_session(proc)
         raise RuntimeError("Could not start the encrypted history session")
     sudo = shutil.which("sudo") or "/usr/bin/sudo"
-    subprocess.run([sudo, "-K"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    probe = subprocess.run([sudo, "-kn", "--", HELPER], input=b"",
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if probe.returncode == 0:
-        stop_session(proc)
-        raise RuntimeError("Passwordless sudo is refused; history stays locked")
+    # An armed 9passwordx deadline rides the shared ticket instead of wiping
+    # it (see history.bash): sudo -K would destroy the armed record and make
+    # every later in-pane sudo prompt anyway.
+    armed = False
+    try:
+        armed = int(open(f"/tmp/9passwordx-{os.geteuid()}.deadline").read()
+                    .strip()) > time.time()
+    except (OSError, ValueError):
+        pass
+    if not armed:
+        subprocess.run([sudo, "-K"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        probe = subprocess.run([sudo, "-kn", "--", HELPER], input=b"",
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if probe.returncode == 0:
+            stop_session(proc)
+            raise RuntimeError("Passwordless sudo is refused; history stays locked")
 
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
@@ -177,11 +188,21 @@ def unlock(binary):
     changed[6][termios.VINTR] = b"\x1b"
     termios.tcsetattr(fd, termios.TCSANOW, changed)
     try:
-        auth = subprocess.run(
-            [sudo, "-k", "-p",
-             "Unlock Terminal9 history (press Esc to cancel; sudo password): ",
-             "--", HELPER],
-            input=token + b"\n", stdout=subprocess.DEVNULL)
+        if armed:
+            auth = subprocess.run(
+                [sudo, "-p",
+                 "Unlock Terminal9 history (press Esc to cancel; sudo password): ",
+                 "-v"])
+            if auth.returncode == 0:
+                auth = subprocess.run([sudo, "-n", "--", HELPER],
+                                      input=token + b"\n",
+                                      stdout=subprocess.DEVNULL)
+        else:
+            auth = subprocess.run(
+                [sudo, "-k", "-p",
+                 "Unlock Terminal9 history (press Esc to cancel; sudo password): ",
+                 "--", HELPER],
+                input=token + b"\n", stdout=subprocess.DEVNULL)
     except BaseException:
         stop_session(proc)
         raise

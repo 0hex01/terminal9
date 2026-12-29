@@ -58,10 +58,14 @@ def monitor(sock, pane):
     from gi.repository import Gdk, GLib, Gtk
     # This process shares the pane shell's foreground process group, so tty
     # signals (Ctrl+C, Esc-as-INTR during the sudo prompt, Ctrl+\) would kill
-    # it. Its death closes the broker control socket and the broker responds
-    # by killing the whole pane cgroup — so ignore catchable signals and let
-    # the lease/socket watches below decide when to exit.
-    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM,
+    # it. SIGHUP is just as fatal: the pane's process group is orphaned (the
+    # GUI parent lives in another session), so any member stopping — e.g. a
+    # SIGTTIN after another pane's sudo gate steals tty foreground — makes
+    # the kernel HUP the whole group. Its death closes the broker control
+    # socket and the broker responds by killing the whole pane cgroup — so
+    # ignore catchable signals and let the lease/socket watches decide when
+    # to exit.
+    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM, signal.SIGHUP,
                 signal.SIGTTIN, signal.SIGTTOU):
         signal.signal(sig, signal.SIG_IGN)
     pending = []
@@ -402,6 +406,9 @@ def run():
     if not os.fork():
         try:
             monitor(sock, pane)
+        except BaseException:
+            import traceback as _tb
+            log('monitor crashed pane=%s: %s' % (pane, _tb.format_exc()))
         finally:
             os._exit(0)
     sock.close()

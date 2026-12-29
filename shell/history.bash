@@ -3,11 +3,22 @@
 # pathname supplied by the shell, reads a user's history, or runs Terminal9.
 _terminal9_history_key() {
     local helper=/usr/libexec/terminal9-network/history-helper token=$1
-    # Drop any cached sudo timestamp. Then probe for true NOPASSWD behavior.
-    /usr/bin/sudo -K >/dev/null 2>&1 || true
-    if /usr/bin/sudo -kn -- "$helper" </dev/null >/dev/null 2>&1; then
-        printf '%s\n' 'Terminal9: sudo does not require authentication here; history stays locked.' >&2
-        return 1
+    # An armed 9passwordx deadline means the user asked cached credentials to
+    # apply everywhere: ride the shared ticket. The old unconditional `sudo
+    # -K` wiped the armed record on every pane spawn, so each later in-pane
+    # sudo prompted anyway and 9passwordx looked dead.
+    local armed= dl=/tmp/9passwordx-$EUID.deadline _d
+    if [[ -r $dl ]] && IFS= read -r _d < "$dl" &&
+       [[ $_d =~ ^[0-9]+$ && $_d -gt $(date +%s) ]]; then
+        armed=1
+    fi
+    if [[ -z $armed ]]; then
+        # Drop any cached sudo timestamp. Then probe for true NOPASSWD behavior.
+        /usr/bin/sudo -K >/dev/null 2>&1 || true
+        if /usr/bin/sudo -kn -- "$helper" </dev/null >/dev/null 2>&1; then
+            printf '%s\n' 'Terminal9: sudo does not require authentication here; history stays locked.' >&2
+            return 1
+        fi
     fi
     (
         # Let the tty interrupt sudo on Esc, without reading the password ourselves.
@@ -29,7 +40,14 @@ _terminal9_history_key() {
         # cannot signal yet.
         /usr/bin/python3 -c 'import termios; termios.tcflush(0, termios.TCIFLUSH)' </dev/tty 2>/dev/null || true
         /usr/bin/stty isig intr '^[' </dev/tty || exit 1
-        printf '%s\n' "$token" | /usr/bin/sudo -k -p 'Unlock Terminal9 history (press Esc to cancel; sudo password for %p): ' -- "$helper"
+        if [[ -n $armed ]]; then
+            # Refresh the armed ticket (silent while it lives, prompts if it
+            # lapsed), then run the helper non-interactively.
+            /usr/bin/sudo -p 'Unlock Terminal9 history (press Esc to cancel; sudo password for %p): ' -v &&
+                printf '%s\n' "$token" | /usr/bin/sudo -n -- "$helper"
+        else
+            printf '%s\n' "$token" | /usr/bin/sudo -k -p 'Unlock Terminal9 history (press Esc to cancel; sudo password for %p): ' -- "$helper"
+        fi
     )
 }
 

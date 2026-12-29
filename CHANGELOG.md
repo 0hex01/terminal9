@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.9.29
+
+- Launch gate always prompts: an armed 9passwordx deadline no longer
+  silences window-launch authentication; the ticket is invalidated with
+  `sudo -k` before `sudo -v` on every launch.
+- History unlock rides an armed 9passwordx ticket instead of wiping it:
+  the unconditional `sudo -K` destroyed the armed record at every pane
+  spawn, so each later in-pane sudo prompted anyway (9passwordx looked
+  dead). An armed pane now refreshes/rides the ticket — silent while it
+  lives, prompting if it lapsed — and unarmed panes keep the -K + NOPASSWD
+  probe + prompt path.
+- The pane approval monitor now ignores SIGHUP: the pane's process group
+  is orphaned (GUI parent lives in another session), so a member stopping
+  — e.g. SIGTTIN when a caller's sudo gate steals tty foreground — makes
+  the kernel HUP the whole group, killing the monitor, closing the broker
+  control socket, and getting the pane's whole cgroup SIGKILLed mid-
+  prompt. Also logs monitor crashes and broker exit reasons (lease-eof /
+  control-eof / exception) to broker.log.
+
 ## 3.9.28
 
 - History unlock now flushes the tty input queue with tcflush(TCIFLUSH)

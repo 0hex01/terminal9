@@ -346,6 +346,7 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
     mode_path = None
     table = None
     clean_shutdown = False
+    exit_reason = 'unknown'
     with contextlib.ExitStack() as reservation:
         # Hold the name through table and socket cleanup, but serialize only
         # the sweep and claim so concurrent panes can run independently.
@@ -426,6 +427,7 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
                                                [], [], .25)[0]:
                         if event == lease:
                             clean_shutdown = True
+                            exit_reason = 'lease-eof'
                             return
                         elif event is control:
                             msg = control.recv(128)
@@ -433,6 +435,7 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
                                 # Same race one step later on a reattach:
                                 # the monitor never took over. Leave the
                                 # pane unbrokered rather than kill it.
+                                exit_reason = 'control-eof pane_name=%r' % (pane_name,)
                                 if pane_name is not None:
                                     clean_shutdown = True
                                 return
@@ -510,7 +513,11 @@ def run_cgroup(control, lease, pane_pid, pane_start, uid, ram_mode=False,
                             queue.run(block=False)
                     gate.expire()
         finally:
-            plog("cgroup broker shutting down")
+            _ei = sys.exc_info()
+            if _ei[0] is not None:
+                import traceback as _tb
+                plog('cgroup broker exception: %s' % ''.join(_tb.format_exception(*_ei)))
+            plog('cgroup broker shutting down reason=%s clean=%s' % (exit_reason, clean_shutdown))
             # On a clean lease close the GUI already destroyed the pane (shell
             # exited or the leaf was swapped/closed). cgroup.kill would murder
             # every program the user launched from that pane — cgroup membership
