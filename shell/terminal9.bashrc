@@ -247,8 +247,19 @@ ble/function#advice around ble/widget/default/accept-line '
 # so one timestamp record covers every pane, helper and plugin process.
 # A prompt hook refreshes the record while this pane stays active — an idle
 # pane stops refreshing and sudo's own timestamp_timeout lapses the record.
-# A detached enforcer kills the record at the deadline so the window cannot
-# be extended past N minutes by sudo activity anywhere else.
+# terminal9-ticket-watch enforces the rest: the 9passwordx deadline, and
+# killing the shared record whenever no terminal9 window exists at all —
+# records minted by sudo in other terminals die the same way.
+_9passwordx_watch() {
+    # Singleton: the systemd --user service usually owns it; this covers
+    # sessions where the user manager is absent or the service died.
+    local p=/tmp/9passwordx-$EUID.watch.pid
+    if [[ ! -f $p ]] || ! kill -0 "$(<"$p")" 2>/dev/null; then
+        setsid /usr/libexec/terminal9-ticket-watch >/dev/null 2>&1 &
+        disown
+    fi
+}
+_9passwordx_watch
 _9passwordx_deadline=
 9passwordx() {
     case ${1-} in
@@ -267,44 +278,23 @@ _9passwordx_deadline=
     /usr/bin/sudo -k
     /usr/bin/sudo -p "Terminal9: cache sudo credentials for $1 minute(s) (sudo password): " -v || return 1
     _9passwordx_deadline=$(( $(date +%s) + $1 * 60 ))
-    local f=/tmp/9passwordx-$EUID.deadline p=/tmp/9passwordx-$EUID.pid
+    local f=/tmp/9passwordx-$EUID.deadline
     printf '%s\n' "$_9passwordx_deadline" > "$f"
-    if [[ ! -f $p ]] || ! kill -0 "$(<"$p")" 2>/dev/null; then
-        # The enforcer dies when the last terminal9 window exits: a
-        # credential window must not outlive the app itself. The match is
-        # on the full command line — comm-based pgrep would also count
-        # --history-session / --history-edit-session coprocesses, which can
-        # outlive their window.
-        setsid bash -c '
-            f=$1 p=$2
-            echo $$ > "$p"
-            while :; do
-                pgrep -f -u "$USER" "(^|/)terminal9( --ram-instance)?$" >/dev/null 2>&1 || break
-                d=$(cat "$f" 2>/dev/null) || break
-                case $d in ""|*[!0-9]*) break;; esac
-                now=$(date +%s)
-                (( now >= d )) && break
-                s=$(( d - now )); (( s > 5 )) && s=5
-                sleep "$s"
-            done
-            /usr/bin/sudo -nK 2>/dev/null
-            rm -f "$f" "$p"
-        ' _ "$f" "$p" >/dev/null 2>&1 &
-        disown
-    fi
+    _9passwordx_watch
     printf '9passwordx: sudo password cached for %s minute(s).\n' "$1"
     printf '9passwordx: warning — sudo tickets are per-user, not per-app: ANY\n'
     printf 'process running as %s (other terminals, scripts, GUI apps) can sudo\n' "$USER"
-    printf 'without a password until the deadline, idle lapse, 9passwordo, or the\n'
-    printf 'last terminal9 window closing.\n'
+    printf 'without a password until the deadline, idle lapse, or 9passwordo.\n'
+    printf '9passwordx: the ticket watcher kills the shared record whenever NO\n'
+    printf 'terminal9 window exists — including records sudo mints in other\n'
+    printf 'terminals while terminal9 is closed.\n'
 }
-# 9passwordo — turn 9passwordx off: kill the enforcer, drop the state
-# files, and remove the shared sudo record immediately.
+# 9passwordo — turn 9passwordx off: drop the deadline file and remove the
+# shared sudo record immediately. The ticket watcher keeps running: it
+# guards any sudo record for the rest of the session, not just 9passwordx.
 9passwordo() {
     _9passwordx_deadline=
-    local p=/tmp/9passwordx-$EUID.pid
-    [[ -f $p ]] && kill "$(<"$p")" 2>/dev/null
-    rm -f /tmp/9passwordx-$EUID.deadline "$p"
+    rm -f /tmp/9passwordx-$EUID.deadline
     /usr/bin/sudo -K
     printf '9passwordx: sudo credential window closed.\n'
 }
@@ -313,7 +303,7 @@ _9passwordx_tick() {
     if (( $(date +%s) < _9passwordx_deadline )); then
         /usr/bin/sudo -n -v 2>/dev/null
     else
-        /usr/bin/sudo -nK 2>/dev/null
+        /usr/bin/sudo -K 2>/dev/null
         _9passwordx_deadline=
         printf '9passwordx: sudo credential window expired.\n'
     fi

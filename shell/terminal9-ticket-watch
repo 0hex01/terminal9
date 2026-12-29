@@ -1,0 +1,45 @@
+#!/bin/bash
+# terminal9-ticket-watch — bind the shared sudo timestamp record to
+# terminal9 window lifetime.
+#
+# /etc/sudoers.d/terminal9-tickets sets timestamp_type=global, so the
+# record is per-user for every sudo on the machine and sudo itself cannot
+# scope it to one application. This watcher enforces the terminal9 policy
+# instead:
+#
+#   * no terminal9 window process is running -> sudo -K   (covers records
+#     minted by sudo in other terminals too; -K on a missing record is a
+#     silent no-op and logs nothing)
+#   * an armed 9passwordx deadline expires -> sudo -K
+#
+# Note: `sudo -K` is a standalone mode — combining it as `-nK` is a usage
+# error that silently does nothing.
+#
+# Started by terminal9-ticket-watch.service (systemd --user, enabled
+# globally); terminal9.bashrc spawns it as a fallback when the user
+# manager is not running it.
+
+uid=$(id -u)
+deadline=/tmp/9passwordx-$uid.deadline
+pidfile=/tmp/9passwordx-$uid.watch.pid
+printf '%s\n' "$$" > "$pidfile"
+trap 'rm -f "$pidfile"' EXIT
+
+while :; do
+    if [ -f "$deadline" ]; then
+        d=$(cat "$deadline" 2>/dev/null)
+        case $d in
+            ''|*[!0-9]*)
+                rm -f "$deadline" ;;
+            *)
+                if (( $(date +%s) >= d )); then
+                    /usr/bin/sudo -K 2>/dev/null
+                    rm -f "$deadline"
+                fi ;;
+        esac
+    fi
+    if ! pgrep -f -u "$uid" '(^|/)terminal9( --ram-instance)?$' >/dev/null 2>&1; then
+        /usr/bin/sudo -K 2>/dev/null
+    fi
+    sleep 3
+done

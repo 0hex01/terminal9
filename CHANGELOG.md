@@ -1,6 +1,21 @@
 # Changelog
 
 
+## 3.9.17
+
+- Always-on sudo ticket watcher (`terminal9-ticket-watch`, a
+  globally-enabled systemd --user service with a bashrc fallback spawn):
+  the shared `timestamp_type=global` record is now killed whenever NO
+  terminal9 window process exists — including records minted by plain
+  `sudo` in other terminals while terminal9 is closed.
+- Fix: `sudo -nK` is a usage error that silently does nothing — the old
+  `9passwordx` enforcer's record kill never actually ran, so neither the
+  deadline nor the last-window-close enforcement ever fired. The watcher
+  uses standalone `sudo -K`, which is a silent no-op on a missing record.
+- `9passwordx` no longer spawns a per-invocation enforcer; it just arms
+  the deadline file the watcher reads. `9passwordo` no longer kills the
+  watcher — it guards records for the whole session.
+
 ## 3.9.16
 
 - The launch gate now probes the controlling terminal (`/dev/tty`)

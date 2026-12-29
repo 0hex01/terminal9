@@ -15,6 +15,9 @@ case "$1" in
       echo "terminal9: warning: could not set capabilities on enter; isolated panes will not work" >&2
     systemctl daemon-reload 2>/dev/null || true
     systemctl enable terminal9-network.socket 2>/dev/null || true
+    # Always-on sudo ticket watcher for every user's login sessions
+    # (kills the shared timestamp record when no terminal9 window exists).
+    systemctl --global enable terminal9-ticket-watch.service 2>/dev/null || true
     # start (not restart): a running socket must not be bounced on upgrade —
     # every pane shell lives inside a broker service cgroup bound to the
     # socket, so restarting it kills every pane and closes the window.

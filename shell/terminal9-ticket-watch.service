@@ -1,0 +1,11 @@
+[Unit]
+Description=terminal9 sudo ticket watcher
+Documentation=https://terminal9.neocities.org
+
+[Service]
+ExecStart=/usr/libexec/terminal9-ticket-watch
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

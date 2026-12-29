@@ -178,7 +178,10 @@ Commands
                      refreshed each prompt; an idle pane can lapse early
                      under sudo's own timeout). WARNING: tickets are
                      per-user — every process under your account can sudo
-                     silently while the window is open, not just terminal9
+                     silently while a terminal9 window is open, not just
+                     terminal9. The ticket watcher kills the record as soon
+                     as no terminal9 window exists — including sudo tickets
+                     minted in other terminals while terminal9 is closed
   9passwordo         Turn 9passwordx off: drop the cached sudo
                      credentials immediately
   9signed-on         Require helper hash verification before history unlock (default)
