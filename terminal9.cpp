@@ -32,6 +32,7 @@
 #include <stdarg.h>
 #include <string>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 #include <stdio.h>
 #include <fcntl.h>
@@ -3764,11 +3765,9 @@ int main(int argc, char **argv)
     }
     bool ram_instance = argc == 2 && !strcmp(argv[1], "--ram-instance");
     // sudo verification before the terminal loads: every window launch
-    // re-authenticates. `sudo -k` first invalidates the shared ticket so the
-    // following `sudo -v` always prompts and records a fresh timestamp —
-    // `-k` on -v itself would prompt but suppress the timestamp write, which
-    // is why they run as two calls. An armed 9passwordx deadline only mutes
-    // in-pane sudo prompts; the launch gate always asks. sudo needs a
+    // authenticates. Armed 9passwordx rides the shared ticket silently;
+    // unarmed launches invalidate it with `sudo -k` first so `sudo -v`
+    // always prompts and records a fresh timestamp. sudo needs a
     // controlling terminal for the prompt — plugin-spawned windows keep the
     // pane's session until this gate passes, so /dev/tty resolves to the
     // pane; without a tty at all (desktop icon) the askpass GUI supplies
@@ -3783,7 +3782,27 @@ int main(int argc, char **argv)
                  "/tmp/terminal9-launch-%d.lock", (int)geteuid());
         int lock_fd = open(lockpath, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
         if (lock_fd >= 0) flock(lock_fd, LOCK_EX);
-        system("sudo -k 2>/dev/null");
+        // An armed 9passwordx deadline means the user asked cached
+        // credentials to apply everywhere: ride the shared ticket —
+        // `sudo -v` below stays silent while it lives and prompts only
+        // if it lapsed. Unarmed launches always re-authenticate: `sudo
+        // -k` first invalidates the shared ticket so the -v always
+        // prompts and records a fresh timestamp (`-k` on -v itself
+        // prompts but suppresses the timestamp write).
+        bool armed = false;
+        {
+            char dlpath[64];
+            snprintf(dlpath, sizeof dlpath,
+                     "/tmp/9passwordx-%d.deadline", (int)geteuid());
+            FILE *dl = fopen(dlpath, "r");
+            long deadline = 0;
+            if (dl) {
+                if (fscanf(dl, "%ld", &deadline) != 1) deadline = 0;
+                fclose(dl);
+            }
+            armed = deadline > (long)time(nullptr);
+        }
+        if (!armed) system("sudo -k 2>/dev/null");
         int auth_rc;
         int ctty_fd = open("/dev/tty", O_RDWR | O_CLOEXEC);
         // Only a FOREGROUND caller may prompt on the tty. A backgrounded

@@ -2,9 +2,10 @@
 
 ## 3.9.29
 
-- Launch gate always prompts: an armed 9passwordx deadline no longer
-  silences window-launch authentication; the ticket is invalidated with
-  `sudo -k` before `sudo -v` on every launch. Concurrent launches
+- Launch gate honors the armed 9passwordx deadline: armed launches ride
+  the shared ticket (`sudo -v` stays silent while it lives and prompts
+  only if it lapsed); unarmed launches always re-authenticate via
+  `sudo -k` + `sudo -v`. Concurrent launches
   (9full opens a window per report) are serialized on a per-user flock
   so sudo prompts arrive one at a time instead of stacking on the same
   pane tty and racing for the password line.
