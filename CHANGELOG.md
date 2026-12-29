@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.9.26
+
+- Launch gate re-authenticates on every window spawn again: `sudo -k`
+  runs before `sudo -v` so a live cached ticket no longer skips the
+  prompt on ctrl+alt+t. An unexpired `9passwordx` deadline opts out and
+  rides the armed ticket silently.
+
+
 ## 3.9.25
 
 - Native plugin ABI: `display_backend()` host call reports the GDK

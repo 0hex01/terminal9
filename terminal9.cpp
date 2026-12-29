@@ -41,7 +41,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.25";
+static const char *TERMINAL9_VERSION = "3.9.26";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -3762,13 +3762,25 @@ int main(int argc, char **argv)
             g_strcmp0(g_getenv("TERMINAL9_CLIENTWEB_PRIVATE"), "1") == 0;
     }
     bool ram_instance = argc == 2 && !strcmp(argv[1], "--ram-instance");
-    // sudo verification before the terminal loads: a live cached ticket
-    // (9passwordx) covers window launches too — sudo -v only prompts when no
-    // ticket is valid. sudo needs a controlling terminal for the prompt —
-    // plugin-spawned windows keep the pane's session until this gate passes,
-    // so /dev/tty resolves to the pane; without a tty at all (desktop icon)
-    // the askpass GUI supplies the prompt instead.
+    // sudo verification before the terminal loads: every window launch
+    // re-authenticates. `sudo -k` first invalidates the shared ticket so the
+    // following `sudo -v` always prompts and records a fresh timestamp —
+    // `-k` on -v itself would prompt but suppress the timestamp write, which
+    // is why they run as two calls. An unexpired 9passwordx deadline is the
+    // opt-out: the user asked cached credentials to apply everywhere, so
+    // plain `sudo -v` rides the armed ticket instead. sudo needs a
+    // controlling terminal for the prompt — plugin-spawned windows keep the
+    // pane's session until this gate passes, so /dev/tty resolves to the
+    // pane; without a tty at all (desktop icon) the askpass GUI supplies
+    // the prompt instead.
     if (!ram_instance && !clientweb_embed_mode && geteuid() != 0) {
+        g_autofree gchar *dl = g_strdup_printf("/tmp/9passwordx-%d.deadline",
+                                               (int)getuid());
+        g_autofree gchar *dl_text = nullptr;
+        bool armed = g_file_get_contents(dl, &dl_text, nullptr, nullptr) &&
+                     g_ascii_strtoll(dl_text, nullptr, 10) >
+                         (gint64)time(nullptr);
+        if (!armed) system("sudo -k 2>/dev/null");
         int auth_rc;
         int ctty_fd = open("/dev/tty", O_RDWR | O_CLOEXEC);
         if (ctty_fd >= 0) {
