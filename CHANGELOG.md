@@ -1,6 +1,13 @@
 # Changelog
 
 
+## 3.9.6
+
+- terminal9-networkctl disable/enable now prompts for the sudo password in
+  the terminal instead of the askpass GUI window
+- plugin deb removal (apt remove) now also runs the plugin cleanup manifest,
+  deleting the seeded ~/.config plugin files like `delete plugins` does
+
 ## 3.9.5
 
 - 9help no longer hardcodes the 9container command list: plugin help now

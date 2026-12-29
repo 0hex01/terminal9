@@ -6,7 +6,7 @@ set -u
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/shortcuts.conf"
 
 if [ "${1-}" = "--version" ] || [ "${1-}" = "-V" ]; then
-    echo "9help (Terminal9 3.9.5)"
+    echo "9help (Terminal9 3.9.6)"
     exit 0
 fi
 
