@@ -1,6 +1,16 @@
 # Changelog
 
 
+## 3.9.11
+
+- silence the `setsid` job-completion notice `9passwordx` printed (the whole
+  enforcer script dumped to the pane): `disown` the launch and let the
+  detached enforcer record its own pid, so re-runs no longer spawn
+  duplicate enforcers
+
+## 3.9.10
+
+
 ## 3.9.10
 
 - fix `9passwordx` never caching credentials: `sudo -k -v` prompts but does

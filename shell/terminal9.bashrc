@@ -272,6 +272,7 @@ _9passwordx_deadline=
     if [[ ! -f $p ]] || ! kill -0 "$(<"$p")" 2>/dev/null; then
         setsid bash -c '
             f=$1 p=$2
+            echo $$ > "$p"
             while :; do
                 d=$(cat "$f" 2>/dev/null) || break
                 case $d in ""|*[!0-9]*) break;; esac
@@ -281,8 +282,8 @@ _9passwordx_deadline=
             done
             /usr/bin/sudo -nK 2>/dev/null
             rm -f "$f" "$p"
-        ' _ "$f" "$p" &
-        echo $! > "$p"
+        ' _ "$f" "$p" >/dev/null 2>&1 &
+        disown
     fi
     printf '9passwordx: sudo password cached for %s minute(s).\n' "$1"
 }
