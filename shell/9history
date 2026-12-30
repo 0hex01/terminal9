@@ -12,9 +12,13 @@ import time
 import sys
 import termios
 
+FORCE_UNLOCK = sys.argv[1:] in (["-u"], ["--unlock"])
 if sys.argv[1:] in (["--version"], ["-V"]):
-    print("9history (Terminal9 3.9.1)")
+    print("9history (Terminal9 3.9.33)")
     raise SystemExit(0)
+if sys.argv[1:] and not FORCE_UNLOCK:
+    print("usage: 9history [-u|--unlock]", file=sys.stderr)
+    raise SystemExit(2)
 
 if os.environ.get("TERMINAL9_RAM_SESSION") == "1":
     print("9history is unavailable in RAM mode; this shell's history is memory-only.")
@@ -369,7 +373,8 @@ def main():
                  "encrypted_count": 0,
                  # A locked pane (unlock cancelled at spawn) still opens the
                  # browser: it starts empty and `u` authenticates with sudo.
-                 "locked": os.environ.get("TERMINAL9_HISTORY_SESSION_ACTIVE") != "1"}
+                 "locked": not FORCE_UNLOCK and
+                          os.environ.get("TERMINAL9_HISTORY_SESSION_ACTIVE") != "1"}
         if not state["locked"]:
             try:
                 state.update(open_history(binary))

@@ -1,3 +1,9 @@
+## 3.9.33
+
+- 9history: `-u`/`--unlock` flag jumps straight to the sudo unlock
+  prompt even from a locked pane — no need to land in the locked browser
+  first. Locked-view `u` unchanged.
+
 # Changelog
 
 ## 3.9.32

@@ -1,6 +1,6 @@
 {
   "name": "@0hex01/terminal9",
-  "version": "3.9.32",
+  "version": "3.9.33",
   "description": "A security-hardened Linux terminal emulator",
   "license": "MIT",
   "repository": {
@@ -26,7 +26,7 @@
     "x64"
   ],
   "files": [
-    "terminal9_3.9.32_amd64.deb",
+    "terminal9_3.9.33_amd64.deb",
     "README.md",
     "ABI_PLUGIN.md",
     "PLUGINS.md",
