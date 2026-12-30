@@ -1,4 +1,4 @@
-![Truck-kun OutRun](../truck-kun-outrun.jpg)
+![Truck-kun OutRun](truck-kun-outrun.jpg)
 
 # Writing a Terminal9 Plugin
 

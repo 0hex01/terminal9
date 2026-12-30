@@ -1,4 +1,4 @@
-![Truck-kun OutRun](../truck-kun-outrun.jpg)
+![Truck-kun OutRun](truck-kun-outrun.jpg)
 
 ```text
 |_   _|__ _ __ _ __ ___ (_)_ __   __ _| |/ _ \ 

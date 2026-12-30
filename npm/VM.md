@@ -1,4 +1,4 @@
-![Truck-kun OutRun](../truck-kun-outrun.jpg)
+![Truck-kun OutRun](truck-kun-outrun.jpg)
 
 # Terminal9 virtual machine
 

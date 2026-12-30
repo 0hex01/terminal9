@@ -1,5 +1,9 @@
 ![Truck-kun OutRun](truck-kun-outrun.jpg)
 
+## 3.9.34
+
+- Added the Truck-kun OutRun thumbnail to Terminal9 and plugin documentation.
+
 ## 3.9.33
 
 - 9history: `-u`/`--unlock` flag jumps straight to the sudo unlock

@@ -1,7 +1,11 @@
-![Truck-kun OutRun](../truck-kun-outrun.jpg)
+![Truck-kun OutRun](truck-kun-outrun.jpg)
 
 # Changelog
 
+
+## 3.9.34
+
+- Added the Truck-kun OutRun thumbnail to Terminal9 and plugin documentation.
 
 ## 3.9.20
 

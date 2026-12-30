@@ -1,15 +1,15 @@
 {
   "name": "@0hex01/terminal9",
-  "version": "3.9.33",
+  "version": "3.9.34",
   "description": "A security-hardened Linux terminal emulator",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0hex01/terminal9-3.9.32.git"
+    "url": "git+https://github.com/0hex01/terminal9-3.9.33.git"
   },
   "homepage": "https://terminal9.neocities.org",
   "bugs": {
-    "url": "https://github.com/0hex01/terminal9-3.9.32/issues"
+    "url": "https://github.com/0hex01/terminal9-3.9.33/issues"
   },
   "keywords": [
     "terminal",
@@ -26,13 +26,15 @@
     "x64"
   ],
   "files": [
-    "terminal9_3.9.33_amd64.deb",
     "README.md",
     "ABI_PLUGIN.md",
     "PLUGINS.md",
     "RAM.md",
     "VM.md",
-    "LICENSE"
+    "LICENSE",
+    "truck-kun-outrun.jpg",
+    "terminal9_3.9.34_amd64.deb",
+    "CHANGELOG.md"
   ],
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

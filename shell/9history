@@ -14,7 +14,7 @@ import termios
 
 FORCE_UNLOCK = sys.argv[1:] in (["-u"], ["--unlock"])
 if sys.argv[1:] in (["--version"], ["-V"]):
-    print("9history (Terminal9 3.9.33)")
+    print("9history (Terminal9 3.9.34)")
     raise SystemExit(0)
 if sys.argv[1:] and not FORCE_UNLOCK:
     print("usage: 9history [-u|--unlock]", file=sys.stderr)
