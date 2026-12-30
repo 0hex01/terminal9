@@ -1,3 +1,5 @@
+![Truck-kun OutRun](truck-kun-outrun.jpg)
+
 # Writing a Terminal9 Plugin
 
 Terminal9 has two plugin types, and they compose:

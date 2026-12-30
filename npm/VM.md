@@ -1,3 +1,5 @@
+![Truck-kun OutRun](../truck-kun-outrun.jpg)
+
 # Terminal9 virtual machine
 
 `9vm` replaces the current pane with a headless Debian 13 virtual machine.

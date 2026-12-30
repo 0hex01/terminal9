@@ -1,3 +1,5 @@
+![Truck-kun OutRun](truck-kun-outrun.jpg)
+
 # Terminal9 sandbox
 
 `9sandbox` replaces the current pane — not the whole window — with a shell

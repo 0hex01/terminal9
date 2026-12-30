@@ -1,3 +1,5 @@
+![Truck-kun OutRun](truck-kun-outrun.jpg)
+
 # Building Terminal9
 
 ## Prerequisites

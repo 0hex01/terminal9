@@ -1,3 +1,5 @@
+![Truck-kun OutRun](../truck-kun-outrun.jpg)
+
 # Terminal9 Bash Plugins
 
 Step-by-step authoring guide for both plugin types: see `ABI_PLUGIN.md` at

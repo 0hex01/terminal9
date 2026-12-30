@@ -1,3 +1,5 @@
+![Truck-kun OutRun](truck-kun-outrun.jpg)
+
 # Terminal input and output
 
 For pane-scoped network approvals, sudo password cancellation, and manual

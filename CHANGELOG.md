@@ -1,3 +1,5 @@
+![Truck-kun OutRun](truck-kun-outrun.jpg)
+
 ## 3.9.33
 
 - 9history: `-u`/`--unlock` flag jumps straight to the sudo unlock

@@ -1,3 +1,5 @@
+![Truck-kun OutRun](truck-kun-outrun.jpg)
+
 # RAM sessions
 
 Run `9ram` from a Terminal9 pane to restart the current window in a volatile

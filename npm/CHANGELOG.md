@@ -1,3 +1,5 @@
+![Truck-kun OutRun](../truck-kun-outrun.jpg)
+
 # Changelog
 
 
