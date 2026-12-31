@@ -270,6 +270,11 @@ freezes a VM's RAM/device state and returns to a regular pane; `9vmopen`
 resumes it exactly where it left off, and paused VMs are marked `(paused)`
 in the open list. See [VM.md](VM.md) for lifecycle and isolation details.
 
+The separate `terminal9-9container-plugin` deb adds `9container`, which
+replaces a pane with a rootless `podman`/`docker` distro shell instead of
+a full VM — lighter weight, but no kernel isolation. See
+[CONTAINERS.md](CONTAINERS.md).
+
 `9ram` starts a new Terminal9 window with a temporary home/config/cache on
 `/dev/shm` and the host filesystem mounted read-only, then closes the current
 window. Type `exit` in any RAM-window shell to close that window and reopen
