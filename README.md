@@ -95,6 +95,8 @@ project/system copies are not removed. Definitions already loaded remain
 until the current pane closes, and native modules unload when Terminal9
 restarts. See
 [`plugins/README.md`](plugins/README.md) and `plugins/example.bash`.
+Current versions of the published plugins are listed in
+[PLUGINS_LATEST.md](PLUGINS_LATEST.md).
 
 Packaged plugins (`terminal9-*-plugin` debs) keep their payload under
 `/usr/lib/terminal9-plugins/<pkg>/` with small metadata files
