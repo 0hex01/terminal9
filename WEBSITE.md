@@ -1,2 +1,0 @@
-
-https://terminal9.neocities.org

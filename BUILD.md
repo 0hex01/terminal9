@@ -85,7 +85,7 @@ is named `terminal9_3.7_amd64.deb`. Check its internal version with
 
 The Kodachi plugin is built separately. Install `build-essential`, `pkg-config`
 and `libgtk-3-dev`, then run `make` and `make test` in its source directory.
-See [Kodachi XFCE](VM.md#kodachi-xfce) for runtime dependencies and setup.
+See the website for Kodachi XFCE runtime dependencies and setup.
 
 ### Source install
 

@@ -30,6 +30,38 @@ plugin ABI.
 ![Terminal9 panes](Screenshot_2026-12-04_21-47-43.png)
 
 
+## Features
+
+- **Per-pane network approval** — a privileged broker (nftables, cgroup
+  v2, NFQUEUE, network namespaces, pasta) holds each pane's outbound
+  connections until you approve the exact destination; fail-closed, with
+  auto-revoking grants and inbound filtering. See the network model on
+  the [website](https://terminal9.neocities.org/).
+- **Encrypted command history** — AES-256-GCM vault with root-owned
+  per-user keys, automatic rotation, and secret-pattern filtering that
+  keeps credentials out of persistent history.
+- **Disposable environments** — `9sandbox` (offline Bubblewrap jail with
+  persistent workspaces and host file exchange), `9ram` (a whole window on
+  tmpfs + rootless OverlayFS where real `apt`/`dpkg` works but vanishes
+  on exit), and `9vm`/`9vm-kodachi` (QEMU/KVM Debian 13 or Kodachi guests,
+  LUKS-encrypted workspaces, pause/resume).
+- **Clipboard hardening** — control characters, escape sequences, and
+  bidi formatting are rejected; multiline pastes require confirmation;
+  hyperlinks and SIXEL disabled.
+- **Plugins** — a versioned native C/C++ GTK ABI plus a single-file Bash
+  API, with apt-managed plugin packages. Published plugins include 9Lab
+  (script security lab), 9Container (rootless distro shells — 41-image
+  menu), 9Eval (code scoring), 9VM-Kodachi, ClientWeb (embedded
+  Chromium), PuTTY, and an SSH terminal.
+
+## Documentation
+
+Full feature documentation lives on the
+[website](https://terminal9.neocities.org/), including the
+[plugin ABI](https://terminal9.neocities.org/abi.html) and the
+[9Container distro menu](https://terminal9.neocities.org/9container.html).
+Plugin authoring: see `plugins/README.md` and `npm/ABI_PLUGIN.md`.
+
 ## Install
 
 The preferred method of install is adding the apt repo and installing from it directly:
