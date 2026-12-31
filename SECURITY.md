@@ -1,6 +1,19 @@
-![Truck-kun OutRun](truck-kun-outrun.jpg)
+# Security Policy
 
-# Terminal input and output
+## Reporting a Vulnerability
+
+Please report suspected vulnerabilities privately by email to
+**Michael McClure <0hex01@primarymail.org>**, OpenPGP fingerprint
+`D1019E0C3BE242C1F691F6EA7B96432501243B9D` (public key available on
+keyserver.ubuntu.com).
+
+Do not open a public issue for undisclosed security problems. Reports
+are acknowledged within a few days; fixes are coordinated with the
+reporter before public disclosure.
+
+---
+
+## Terminal input and output
 
 For pane-scoped network approvals, sudo password cancellation, and manual
 broker installation, see [NETWORK.md](NETWORK.md).

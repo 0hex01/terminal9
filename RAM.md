@@ -1,4 +1,3 @@
-![Truck-kun OutRun](truck-kun-outrun.jpg)
 
 # RAM sessions
 

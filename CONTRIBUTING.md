@@ -1,0 +1,36 @@
+# Contributing to Terminal9
+
+## Building from source
+
+```sh
+sudo apt install build-essential pkgconf libgtk-3-dev libvte-2.91-dev \
+    libgnutls28-dev
+make            # builds ./terminal9 and network/enter
+```
+
+See BUILD.md for packaging (`make package`) and install (`make install`)
+targets.
+
+## Running the tests
+
+```sh
+make tests/selection tests/native-plugin-abi   # build test binaries
+```
+
+Interactive test groups live under `tests/`; see tests/README or the
+`--help` of each test for usage. GUI and broker tests need a live desktop
+session and the terminal9-network broker installed.
+
+## Submitting changes
+
+- Fork, branch, open a pull request against `main`.
+- Keep changes focused; one topic per PR.
+- Follow the existing code style (no new dependencies without discussion;
+  Kodachi compatibility means probing for tools and degrading gracefully).
+- Include a CHANGELOG.md entry for user-visible changes.
+
+## Reporting issues
+
+Bugs and feature requests: GitHub Issues on this repository. Security
+problems: see SECURITY.md — do not file public issues for undisclosed
+vulnerabilities.

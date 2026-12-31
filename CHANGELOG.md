@@ -1,4 +1,3 @@
-![Truck-kun OutRun](truck-kun-outrun.jpg)
 
 ## 3.9.35
 

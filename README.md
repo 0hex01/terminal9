@@ -15,6 +15,21 @@ by
 
 # Terminal9
 
+Security-focused Linux terminal emulator: per-pane outbound network
+approval, AES-256-GCM encrypted command history, disposable sandboxed and
+RAM-only environments, QEMU/KVM virtual machines, and a versioned native
+plugin ABI.
+
+[![CI](https://github.com/0hex01/terminal9-3.9.35/actions/workflows/ci.yml/badge.svg)](https://github.com/0hex01/terminal9-3.9.35/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/0hex01/terminal9-3.9.35)](https://github.com/0hex01/terminal9-3.9.35/releases)
+
+## Screenshots
+
+![Terminal9 session](Screenshot_2026-12-02_16-23-35.jpg)
+![Terminal9 panes](Screenshot_2026-12-04_21-47-43.png)
+
+
 ## Install
 
 The preferred method of install is adding the apt repo and installing from it directly:
