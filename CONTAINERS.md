@@ -36,6 +36,57 @@ Every argument that is not a short name is passed to the engine as an
 image reference, so `9container docker.io/library/postgres:16` or
 `9container ghcr.io/org/image:tag` work directly.
 
+## Distro menu
+
+The menu ships every genuinely independent distro lineage with a
+published base image, plus a few practical derivatives:
+
+| Short name | Image | Notes |
+|---|---|---|
+| `alpine` | `docker.io/library/alpine` | |
+| `debian` | `docker.io/library/debian:trixie` | |
+| `ubuntu` | `docker.io/library/ubuntu:24.04` | |
+| `archlinux` | `docker.io/library/archlinux` | |
+| `void` | `docker.io/voidlinux/voidlinux` | |
+| `void-musl` | `docker.io/voidlinux/voidlinux-musl` | |
+| `gentoo` | `docker.io/gentoo/stage3` | |
+| `nixos` | `docker.io/nixos/nix` | |
+| `clearlinux` | `docker.io/library/clearlinux` | |
+| `fedora` | `docker.io/library/fedora` | |
+| `opensuse` | `docker.io/opensuse/leap` | |
+| `tumbleweed` | `docker.io/opensuse/tumbleweed` | |
+| `mageia` | `docker.io/library/mageia` | |
+| `openmandriva` | `docker.io/openmandriva/cooker` | |
+| `photon` | `docker.io/library/photon` | |
+| `chimera` | `docker.io/chimeralinux/chimera` | |
+| `rhel9` | `docker.io/redhat/ubi9` | |
+| `wolfi` | `cgr.dev/chainguard/wolfi-base` | |
+| `slackware` | `docker.io/aclemons/slackware` | community image (Slackware ARM maintainer) |
+| `kali` | `docker.io/kalilinux/kali-rolling` | offensive-security toolset |
+| `parrot` | `docker.io/parrotsec/parrot` | security + privacy toolset |
+| `blackarch` | `docker.io/blackarchlinux/blackarch` | Arch-based pentest repos |
+| `rocky` | `docker.io/library/rockylinux` | RHEL-compatible |
+| `almalinux` | `docker.io/library/almalinux` | RHEL-compatible |
+| `centos` | `quay.io/centos/centos:stream9` | RHEL upstream stream |
+| `amazonlinux` | `docker.io/library/amazonlinux` | AWS Linux |
+| `devuan` | `docker.io/devuan/devuan` | Debian without systemd |
+| `artix` | `docker.io/artixlinux/artixlinux` | Arch without systemd |
+| `busybox` | `docker.io/library/busybox` | minimal userland |
+| `deepin` | `docker.io/linuxdeepin/deepin` | deepin Linux userland |
+| `salix` | `docker.io/salixos/salix64` | Slackware-derived, official |
+| `slitaz` | `docker.io/slitaz/slitaz-base` | tiny rolling distro, official |
+| `cachyos` | `docker.io/cachyos/cachyos` | optimized Arch (generic x86-64) |
+| `cachyos-v3` | `docker.io/cachyos/cachyos-v3` | optimized Arch (x86-64-v3, needs AVX2) |
+| `manjaro` | `docker.io/manjarolinux/base` | official org |
+| `tinycore` | `docker.io/tatsushid/tinycore` | Tiny Core Linux (de-facto image) |
+| `openkylin` | `docker.io/openkylin/openkylin` | official |
+| `anduinos` | `docker.io/aiursoft/anduinos` | AnduinOS, official org |
+| `ultramarine` | `ghcr.io/ultramarine-linux/ultramarine` | Fedora-atomic family, official GHCR |
+| `vanilla` | `ghcr.io/vanilla-os/pico` | Vanilla OS base, official GHCR |
+| `pwsh` | `mcr.microsoft.com/powershell:lts-debian-12` | Microsoft PowerShell on Debian 12 |
+
+`9container pull` prefetches every image above.
+
 ## How it works
 
 - **In-pane (default)**: `docker run -it --rm` runs as a child of the
