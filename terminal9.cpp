@@ -43,7 +43,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.34";
+static const char *TERMINAL9_VERSION = "3.9.35";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -3816,7 +3816,6 @@ int main(int argc, char **argv)
             }
             armed = deadline > (long)time(nullptr);
         }
-        if (!armed) system("sudo -k 2>/dev/null");
         int auth_rc;
         int ctty_fd = open("/dev/tty", O_RDWR | O_CLOEXEC);
         // Only a FOREGROUND caller may prompt on the tty. A backgrounded
@@ -3829,6 +3828,11 @@ int main(int argc, char **argv)
         // askpass instead; it never touches the tty.
         pid_t pane_fg = ctty_fd >= 0 ? tcgetpgrp(ctty_fd) : -1;
         if (ctty_fd >= 0 && (pane_fg < 0 || pane_fg == getpgrp())) {
+            // Interactive pane launches always re-authenticate. Backgrounded
+            // and plugin-spawned launches (9full opens one window per
+            // report) instead ride the shared ticket so a batch prompts at
+            // most once rather than once per file.
+            if (!armed) system("sudo -k 2>/dev/null");
             auth_rc = system("sudo -p 'Terminal9: launch Terminal9 (sudo password): ' -v");
         } else {
             setenv("SUDO_ASKPASS", "/usr/libexec/terminal9-network/askpass", 1);

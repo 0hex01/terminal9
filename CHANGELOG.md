@@ -1,5 +1,13 @@
 ![Truck-kun OutRun](truck-kun-outrun.jpg)
 
+## 3.9.35
+
+- Batch window launches (9full opens a window per report) no longer prompt
+  for the sudo password once per file: background/plugin-spawned launches
+  now ride the shared sudo timestamp instead of `sudo -k` invalidating it,
+  so a batch prompts at most once. Interactive pane launches still
+  re-authenticate every time.
+
 ## 3.9.34
 
 - Added the Truck-kun OutRun thumbnail to Terminal9 and plugin documentation.

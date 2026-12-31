@@ -1,6 +1,6 @@
 {
   "name": "@0hex01/terminal9",
-  "version": "3.9.34",
+  "version": "3.9.35",
   "description": "A security-hardened Linux terminal emulator",
   "license": "MIT",
   "repository": {
@@ -33,7 +33,7 @@
     "VM.md",
     "LICENSE",
     "truck-kun-outrun.jpg",
-    "terminal9_3.9.34_amd64.deb",
+    "terminal9_3.9.35_amd64.deb",
     "CHANGELOG.md"
   ],
   "publishConfig": {
