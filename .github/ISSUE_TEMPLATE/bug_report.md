@@ -16,4 +16,8 @@ labels: bug
 
 **Relevant logs** (`journalctl -u terminal9-network*`, terminal output):
 
-© Michael McClure
+```text
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+© 
+|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
+ +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
+```
