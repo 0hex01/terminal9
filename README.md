@@ -404,4 +404,4 @@ MIT — Copyright (c) 2026 Michael McClure (0hex01). See LICENSE.
 </pre>
 </div>
 
-<span style="color:#eeeeee">cc ihetrsMaj oiT eoo mholrrepit p rls M auy gcsnl inCiyC0silh ch gutpMeanr a x oefrl0pl.ote1re   a.obIethd tshcue Ueictf rMtia.e irle-oowlsitnysnn  p e dboucseycniht  dLoi0he udhtrTleei IdrxwtM c0 h b 1ee</span>
+<div style="background-color:red;color:grey">cc ihetrsMaj oiT eoo mholrrepit p rls M auy gcsnl inCiyC0silh ch gutpMeanr a x oefrl0pl.ote1re   a.obIethd tshcue Ueictf rMtia.e irle-oowlsitnysnn  p e dboucseycniht  dLoi0he udhtrTleei IdrxwtM c0 h b 1ee</div>
