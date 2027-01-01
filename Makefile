@@ -47,6 +47,7 @@ install: terminal9
 	rm -f "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/clientweb-terminal9.bash"
 	install -m644 plugins/example.bash plugins/README.md "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/"
 	install -Dm644 plugins/terminal9-native-plugin.h "$(DESTDIR)$(PREFIX)/include/terminal9/terminal9-native-plugin.h"
+	install -Dm644 plugins/terminal9-window-controls.h "$(DESTDIR)$(PREFIX)/include/terminal9/terminal9-window-controls.h"
 	install -Dm755 network/history-helper "$(DESTDIR)/usr/libexec/terminal9-network/history-helper"
 	install -Dm755 network/ram-session.py "$(DESTDIR)/usr/libexec/terminal9-network/ram-session"
 	install -Dm755 network/ram-root.py "$(DESTDIR)/usr/libexec/terminal9-network/ram-root"
