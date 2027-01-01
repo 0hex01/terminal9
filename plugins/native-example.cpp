@@ -44,6 +44,7 @@ struct ExampleInstance {
     GtkWidget *figlet_view;
     GtkWidget *vte;
     GtkWidget *font_entry;
+    GtkWidget *size_entry;
     gboolean private_mode;
     gchar *socket_path;
     GSocketService *service;
@@ -528,6 +529,32 @@ void on_figlet_size_allocate(GtkWidget *, GdkRectangle *, gpointer data)
         g_timeout_add(150, on_render_timer, instance);
 }
 
+/* Figlet fonts are fixed-size bitmaps, so "font size" is the view's
+ * font size — a small CSS provider on the text view sets it. */
+void set_view_font_size(ExampleInstance *instance)
+{
+    const gchar *text = gtk_entry_get_text(GTK_ENTRY(
+        gtk_bin_get_child(GTK_BIN(instance->size_entry))));
+    int pt = atoi(text);
+    if (pt < 6 || pt > 72)
+        return;
+    g_autofree gchar *css =
+        g_strdup_printf("textview, textview text { font-size: %dpt; }",
+                        pt);
+    GtkCssProvider *provider = gtk_css_provider_new();
+    gtk_css_provider_load_from_data(provider, css, -1, nullptr);
+    gtk_style_context_add_provider(
+        gtk_widget_get_style_context(instance->figlet_view),
+            GTK_STYLE_PROVIDER(provider),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(provider);
+}
+
+void on_size_changed(GtkComboBox *, gpointer data)
+{
+    set_view_font_size(static_cast<ExampleInstance *>(data));
+}
+
 const gchar *entry_text_or_default(ExampleInstance *instance)
 {
     const gchar *text = gtk_entry_get_text(GTK_ENTRY(instance->entry));
@@ -712,9 +739,9 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                          gpointer *instance_data, GError **)
 {
     auto *instance = new ExampleInstance {host, window, nullptr, nullptr,
-                                          nullptr, nullptr, private_mode,
                                           nullptr, nullptr, nullptr,
-                                          FALSE, FALSE, 0};
+                                          private_mode, nullptr, nullptr,
+                                          nullptr, FALSE, FALSE, 0};
 
     /* The pane sits on top, always: a vertical paned owns the split so the
      * divider can be dragged but never removed. */
@@ -759,10 +786,12 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                      G_CALLBACK(on_entry_changed), instance);
 
     /* The pane commands as buttons — the same pyfiglet calls the loader
-     * exports as `fig`, `figfont`, `figfonts` and `figinfo`. */
+     * exports as `fig`, `figfont` and `figfonts`; `figinfo`/`9ex info`,
+     * `9ex message` and `9ex close` stay reachable through the socket
+     * and the _Example menu even without a button. The size combo sets
+     * the view font size (figlet fonts themselves are fixed-size). */
     GtkWidget *figactions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *render = gtk_button_new_with_label("Render");
-    GtkWidget *info   = gtk_button_new_with_label("Font info");
     GtkWidget *mirror = gtk_toggle_button_new_with_label("Mirror");
     GtkWidget *flip   = gtk_toggle_button_new_with_label("Flip");
     instance->font_entry = gtk_combo_box_text_new_with_entry();
@@ -775,25 +804,25 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     gtk_box_pack_start(GTK_BOX(figactions), instance->font_entry,
                        FALSE, FALSE, 0);
 
-    gtk_box_pack_start(GTK_BOX(figactions), info, FALSE, FALSE, 0);
+    instance->size_entry = gtk_combo_box_text_new_with_entry();
+    gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(
+        GTK_BIN(instance->size_entry))), "11");
+    gtk_widget_set_size_request(instance->size_entry, 70, -1);
+    for (const gchar *pt : {"8", "10", "11", "12", "14", "18", "24"})
+        gtk_combo_box_text_append_text(
+            GTK_COMBO_BOX_TEXT(instance->size_entry), pt);
+    gtk_box_pack_start(GTK_BOX(figactions), instance->size_entry,
+                       FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(figactions), mirror, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(figactions), flip, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(body), figactions, FALSE, FALSE, 0);
     g_signal_connect(render, "clicked", G_CALLBACK(on_fig_render), instance);
-    g_signal_connect(info, "clicked", G_CALLBACK(on_fig_info), instance);
+    g_signal_connect(instance->size_entry, "changed",
+                     G_CALLBACK(on_size_changed), instance);
     g_signal_connect(mirror, "toggled", G_CALLBACK(on_fig_mirror), instance);
     g_signal_connect(flip, "toggled", G_CALLBACK(on_fig_flip), instance);
     render_figlet(instance);
     load_fonts(instance);
-
-    GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *show = gtk_button_new_with_label("Show message");
-    GtkWidget *close = gtk_button_new_with_label("Close Terminal9");
-    gtk_box_pack_start(GTK_BOX(actions), show, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(actions), close, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(body), actions, FALSE, FALSE, 0);
-    g_signal_connect(show, "clicked", G_CALLBACK(show_message), instance);
-    g_signal_connect(close, "clicked", G_CALLBACK(close_window), instance);
 
     GtkWidget *menu = host->add_menu(window, "example", "_Example");
     if (menu) {
