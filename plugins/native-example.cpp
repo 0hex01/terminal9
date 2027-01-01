@@ -38,6 +38,25 @@ gboolean populate_context_menu(GtkWidget *, GtkWidget *menu, gdouble,
     return TRUE;
 }
 
+/* Terminal9 skips its own shortcuts on takeover windows, so a module
+ * implements the bindings it wants. Connect "key-press-event" on the
+ * returned root widget — and on any embedded VteTerminal as well, since
+ * VTE's class handler consumes accelerator-looking keys before they can
+ * bubble up (the signal is RUN_LAST: a handler connected on the VTE runs
+ * before its class default). For the full action table with user rebinds,
+ * dispatch through t9_shortcut_for_event() in terminal9-window-controls.h. */
+gboolean on_root_key(GtkWidget *, GdkEventKey *event, gpointer data)
+{
+    if ((event->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK)) ==
+            (GDK_CONTROL_MASK | GDK_SHIFT_MASK) &&
+        (event->keyval == GDK_KEY_q || event->keyval == GDK_KEY_Q)) {
+        auto *instance = static_cast<ExampleInstance *>(data);
+        instance->host->close_window(instance->window);
+        return TRUE;
+    }
+    return FALSE;
+}
+
 GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                          const gchar *, gboolean, gpointer *instance_data,
                          GError **)
@@ -81,6 +100,8 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
         host->set_context_menu_populator)
         host->set_context_menu_populator(window, populate_context_menu,
                                          instance);
+    g_signal_connect(root, "key-press-event", G_CALLBACK(on_root_key),
+                     instance);
     *instance_data = instance;
     return root;
 }

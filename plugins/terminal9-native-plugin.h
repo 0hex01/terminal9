@@ -34,6 +34,34 @@ extern "C" {
  * private label) — putty-terminal9.c has a reference implementation.
  */
 
+/* ---- Keyboard shortcuts in plugin windows ----
+ *
+ * Terminal9 deliberately skips ALL of its own shortcuts on takeover
+ * windows (the window's exec environ carries TERMINAL9_WINDOW_PLUGIN, and
+ * the host's on_key_press returns FALSE early for it). A plugin that wants
+ * the familiar bindings must therefore implement them itself:
+ *
+ *   1. Connect "key-press-event" on the plugin's own ROOT widget — the
+ *      widget returned by create_window_widget — not on `window`. GDK
+ *      propagates key events focus -> ancestors -> toplevel, so a handler
+ *      on the root widget sees every key after focused children decline
+ *      it and before the host window does. (Clientweb connects on
+ *      `owner->root` for embedded takeovers for the same reason.)
+ *   2. Dispatch through t9_shortcut_for_event() from
+ *      terminal9-window-controls.h. It mirrors the host's action table
+ *      and reads ~/.config/terminal9/shortcuts.conf, so user rebinds made
+ *      in Preferences -> Shortcuts apply to plugin windows too.
+ *   3. Route the returned action inside the plugin: quit-window /
+ *      close-pane -> host->close_window(window); copy/paste/zoom -> the
+ *      focused child (a VTE accepts the same actions the pane would);
+ *      fullscreen/rollup -> gtk_window state; new-window/new-tab -> spawn
+ *      another `terminal9` (or emit to the plugin's own tab container).
+ *      Return TRUE for handled keys so they never reach the host chrome.
+ *
+ * Because the host chrome keeps its menus, menu accelerators registered
+ * via add_accelerator() still work alongside these widget-level keys.
+ */
+
 /* Populate a context menu on secondary click in a takeover window. The
  * host passes a fresh empty GtkMenu and the pointer position in window
  * coordinates; append GtkMenuItems and return TRUE for the host to pop the

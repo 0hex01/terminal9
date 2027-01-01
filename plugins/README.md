@@ -94,6 +94,24 @@ full-window takeover. Build it with
 `TERMINAL9_NATIVE_PLUGIN_DIR` pointing at the directory containing the `.so`
 and `TERMINAL9_WINDOW_PLUGIN=example.native`.
 
+Terminal9 skips all of its own shortcuts on takeover windows: the window's
+environment carries `TERMINAL9_WINDOW_PLUGIN`, and the host key handler
+returns early for it. A module that wants the familiar bindings connects
+`key-press-event` on the widget it returns from `create_window_widget`, and
+also on any embedded `VteTerminal` — GDK propagates keys from the focused
+child up toward the toplevel, and VTE's class handler consumes
+accelerator-looking keys before they bubble, so a handler connected on the
+VTE itself must intercept them first (`key-press-event` is `RUN_LAST`:
+instance handlers run before the class default). Dispatch through
+`t9_shortcut_for_event()` from `terminal9-window-controls.h`, which mirrors
+the host action table and reads `~/.config/terminal9/shortcuts.conf`, so
+rebinds made in Preferences → Shortcuts apply to plugin windows too. Route
+the returned action inside the module — `host->close_window()` for
+quit/close, clipboard and zoom calls on the focused child, GTK window-state
+calls for fullscreen/rollup — and return `TRUE` for handled keys.
+Menu accelerators registered via `add_accelerator` keep working
+independently of these widget-level keys.
+
 Native modules execute inside the Terminal9 process, with its full permissions.
 They can access process memory and can crash the host. Install only code you
 trust. The ABI version and descriptor size are checked before a module is used;
