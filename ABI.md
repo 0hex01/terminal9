@@ -135,6 +135,14 @@ every pane and provides the text-command surface:
   fragment next to the loader for commands that exist in *every* pane,
   and gate a `TERMINAL9_9HELP_SECTIONS` function append on the window
   env marker for commands that only exist inside your window.
+- **Window launch** — the loader also owns starting plugin windows:
+  locate the `.so` (user plugins dir first, a build/source dir as
+  fallback), then exec a new terminal9 with
+  `TERMINAL9_WINDOW_PLUGIN=<id>` and `TERMINAL9_NATIVE_PLUGIN_DIR=<dir>`
+  pointing at wherever the module actually lives. Note the split of
+  responsibility: the loader *finds* the `.so`; it does not install it —
+  placement into `~/.config/terminal9/plugins` is packaging's job
+  (`seeds.list` entries applied by `terminal9-plugin-maint`).
 
 ## Sections 7–8: create / destroy
 
