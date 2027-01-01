@@ -43,10 +43,11 @@ install: terminal9 plugins/native-example.so
 	install -d "$(DESTDIR)$(PREFIX)/share/terminal9/plugins"
 	rm -f "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/clientweb-terminal9.bash"
 	install -m644 plugins/README.md ABI.md "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/"
-	# Reference plugin ships non-active: the loader glob-sources every *.bash
-	# and the host every *.so in plugins/, so all three example files live
-	# next door in example/. `example` loads the text half into a pane;
-	# `9pyfiglet` runs the GUI half (spawn env points the plugin scan here).
+	# Reference plugin ships dormant, NOT installed: loaders glob-source
+	# every *.bash and the host registers every *.so in plugins/, so all
+	# three example files live next door in example/. Plugins only arrive
+	# via apt or `plugin` — opt in with
+	# `plugin /usr/share/terminal9/example/example.bash`.
 	install -d "$(DESTDIR)$(PREFIX)/share/terminal9/example"
 	install -m644 plugins/example.bash plugins/example.9help "$(DESTDIR)$(PREFIX)/share/terminal9/example/"
 	install -m755 plugins/native-example.so "$(DESTDIR)$(PREFIX)/share/terminal9/example/"

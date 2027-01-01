@@ -49,23 +49,24 @@ extern "C" {
 
 /* ---- Loader activation convention ----
  *
- * A .bash loader under a scanned plugin dir is sourced into every pane,
- * and a .so under a scanned dir registers in every instance. A peer
- * plugin that ships dormant installs BOTH halves outside those dirs and
- * activates through named pane commands gated by `sudo -v` (the shared
- * sudo ticket — sourcing executable code is privileged, same class as
- * 9sandbox/9vm activation). /usr/share/terminal9/example/ is the
- * reference, with two activators in terminal9.bashrc:
+ * A plugin only ever arrives through the two gated install paths —
+ * `apt install <plugin-package>` or `plugin <loader.bash>` (which runs
+ * `sudo -v` first: installing pulls executable code into every pane's
+ * shell, same class as 9sandbox/9vm). There is no third way: a bundled
+ * payload that ships dormant stays inert until the user installs it
+ * through `plugin`.
  *
- *   example()    — sources the loader into the calling pane (text
- *                  commands) and surfaces its .9help fragment through
- *                  TERMINAL9_9HELP_SECTIONS.
- *   9pyfiglet()  — runs the GUI half: spawns `terminal9` with
- *                  TERMINAL9_WINDOW_PLUGIN=<id> for the takeover and
- *                  TERMINAL9_NATIVE_PLUGIN_DIR=<dormant dir> so the
- *                  plugin scan finds the dormant .so. The window's pane
- *                  auto-sources the loader on its socket marker, so the
- *                  widget commands exist only where the window is.
+ * /usr/share/terminal9/example/ is the reference dormant payload: the
+ * terminal9 deb stages the loader, the .9help fragment AND the .so
+ * there — outside every scanned dir — so a fresh install has no
+ * example plugin at all. `plugin /usr/share/terminal9/example/
+ * example.bash` turns it into a normal installed plugin (loader copied
+ * to ~/.config/terminal9/plugins, sourced into every pane). Window
+ * launch stays the loader's own command (9pyfiglet): it locates the
+ * .so and spawns `terminal9` with TERMINAL9_WINDOW_PLUGIN=<id> plus
+ * TERMINAL9_NATIVE_PLUGIN_DIR=<dir> pointing at wherever the .so
+ * lives — no gate needed at that point, installation was the
+ * privileged step.
  */
 
 /* ---- Keyboard shortcuts in plugin windows — REQUIRED ----

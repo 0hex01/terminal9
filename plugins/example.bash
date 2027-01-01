@@ -1,15 +1,16 @@
 # ============================================================================
 # example.bash — Terminal9 pane loader (the ABI's "text command" reference)
 #
-# DORMANT BY DESIGN (peer-plugin convention): this file installs to
-# /usr/share/terminal9/example/ — outside the scanned dirs below — so it
-# is NOT auto-sourced into panes. Two sudo-gated commands activate it:
-#   example    — sources this file into THIS pane (text commands only)
-#   9pyfiglet  — spawns the GUI half: a takeover window on the dormant
-#                native-example.so; that window's pane auto-sources this
-#                file (EXAMPLE_SOCKET) so fig/9py drive the widget.
-# Peer plugins that ship dormant should do the same: dormant path +
-# named activator + sudo -v gate.
+# NOT INSTALLED BY DEFAULT (peer-plugin convention): the terminal9 deb
+# ships this payload dormant at /usr/share/terminal9/example/ — outside
+# the scanned dirs below — so a fresh install carries no example plugin.
+# Plugins only ever arrive through the two gated install paths, and the
+# reference is no exception:
+#   apt install <plugin-package>                          (packaged plugins)
+#   plugin /usr/share/terminal9/example/example.bash      (this one)
+# `plugin` sudo-gates, copies this file into ~/.config/terminal9/plugins/
+# and sources it — from then on it's a normal installed plugin: every
+# pane gets fig/9pyfiglet, and example windows get 9py too.
 #
 # WHAT A LOADER IS
 #   A `.bash` file that terminal9's plugin framework SOURCES into every new
@@ -34,9 +35,11 @@
 #                         commands, and — inside an example window —
 #                         mirroring them into the widget (the text to
 #                         render lands in the widget's input field).
-#   3. 9py              — widget commands: every widget action is also a
+#   3. 9pyfiglet        — window launch: the loader owns starting its
+#                         windows (TERMINAL9_WINDOW_PLUGIN takeover).
+#   4. 9py              — widget commands: every widget action is also a
 #                         pane command over the window's control socket.
-#   4. _example_help_section + the 9help() wrapper — appending a section
+#   5. _example_help_section + the 9help() wrapper — appending a section
 #                         to the pane's built-in `9help`, only inside
 #                         this plugin's own windows.
 # ============================================================================
@@ -161,7 +164,36 @@ figinfo() {
 
 
 # ----------------------------------------------------------------------------
-# 3. WIDGET COMMANDS — the control socket
+# 3. WINDOW LAUNCH — the loader owns starting its windows
+#
+#   A plugin window is just a new terminal9 process told which plugin to
+#   hand its window to: TERMINAL9_WINDOW_PLUGIN=<id> triggers the takeover
+#   and TERMINAL9_NATIVE_PLUGIN_DIR=<dir> adds a scan root so the .so is
+#   found wherever it actually lives — next to this loader (packaged
+#   installs) or in the dormant payload dir (plugin-installed example).
+#   Launching needs no gate: the privileged step already happened when
+#   `plugin`/apt installed this loader.
+# ----------------------------------------------------------------------------
+
+9pyfiglet() {
+    # usage: 9pyfiglet — open an example window (figlet widget + pane)
+    local dir
+    for dir in "${BASH_SOURCE[0]%/*}" \
+               "${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins" \
+               /usr/share/terminal9/example; do
+        [[ -r $dir/native-example.so ]] || continue
+        ( TERMINAL9_WINDOW_PLUGIN=example.native \
+          TERMINAL9_NATIVE_PLUGIN_DIR=$dir \
+          command terminal9 >/dev/null 2>&1 & )
+        return
+    done
+    printf '9pyfiglet: native-example.so not found — install the plugin package.\n' >&2
+    return 1
+}
+
+
+# ----------------------------------------------------------------------------
+# 4. WIDGET COMMANDS — the control socket
 #
 #   ABI contract: EVERY widget action must be reachable as a pane command.
 #   The native side (native-example.cpp, section 6.5) listens on a
@@ -216,7 +248,7 @@ HELP
 
 
 # ----------------------------------------------------------------------------
-# 4. 9help — TWO ways to add a section to the pane's built-in help
+# 5. 9help — TWO ways to add a section to the pane's built-in help
 #
 #   A) FRAGMENT (unconditional): `terminal9 9help` cats every `*.9help` file
 #      sitting next to the loaders in any plugin directory, after the core
@@ -259,6 +291,22 @@ if [[ -n ${EXAMPLE_SOCKET:-} ]]; then
         *) TERMINAL9_9HELP_SECTIONS+=(_example_help_section) ;;
     esac
 fi
+
+# Fragment sidecar, fallback route: the binary's 9help globs *.9help next
+# to loaders, which works for packaged installs (payloads ship both files
+# to the user dir). `plugin` installs only this .bash, so when no sidecar
+# sits beside us we cat the dormant copy ourselves — same section
+# mechanism, and the marker check keeps it to one registration.
+_example_loader_dir=${BASH_SOURCE[0]%/*}
+if [[ ! -r $_example_loader_dir/example.9help &&
+      -r /usr/share/terminal9/example/example.9help ]]; then
+    _example_fragment() { cat /usr/share/terminal9/example/example.9help; }
+    case " ${TERMINAL9_9HELP_SECTIONS[*]-} " in
+        *" _example_fragment "*) ;;
+        *) TERMINAL9_9HELP_SECTIONS+=(_example_fragment) ;;
+    esac
+fi
+unset _example_loader_dir
 
 # The wrapper. Defined unconditionally: harmless in ordinary panes (the
 # array is empty there), and it must exist BEFORE the marker check above

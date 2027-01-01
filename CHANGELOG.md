@@ -6,13 +6,16 @@
   `9history` and `9signed-*` moved to /usr/libexec/terminal9/ — all
   reached through bash functions the pane rcfile defines, so nothing
   `9*` resolves from a bare shell.
-- The bundled `example` reference plugin is no longer active by default:
-  it installs to /usr/share/terminal9/example/ (outside the scanned
-  plugin dirs — the native .so ships there too) and activates through
-  two sudo-gated pane commands: `example` sources the loader into the
-  calling pane, `9pyfiglet` spawns the plugin window (whose pane
-  auto-loads the loader so fig/9py drive the widget). Older packages'
-  copies are dropped by the postinst.
+- The bundled `example` reference plugin is no longer installed by
+  default: the deb stages its loader, .9help fragment and native .so
+  dormant at /usr/share/terminal9/example/ (outside every scanned dir).
+  Convention: plugins arrive only through the two gated paths — apt or
+  `plugin` — so opt in with
+  `plugin /usr/share/terminal9/example/example.bash` (sudo-gated like
+  every plugin install). Once installed it behaves like any plugin:
+  fig/9pyfiglet in every pane, 9py inside its windows; the loader's own
+  `9pyfiglet` spawns the window. Older packages' copies are dropped by
+  the postinst.
 - `9passwordx status` (also `-status`/`--status`) reports whether the
   credential window is armed, how much time is left, and whether the
   sudo ticket is still live or has lapsed to a prompt.

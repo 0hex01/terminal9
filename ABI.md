@@ -126,25 +126,33 @@ exactly as clicking Render does — same code path, a one-line reply.
 The `.so` is only half a plugin. The `.bash` loader is sourced into
 every pane and provides the text-command surface.
 
-**Loader activation convention.** A loader under a scanned plugin dir
+**Install convention.** A plugin only ever arrives through the two
+gated install paths — `apt install <plugin-package>` or
+`plugin <loader.bash>`. `plugin` runs `sudo -v` first: installing pulls
+executable code into every pane's shell, so it is privileged like
+9sandbox/9vm and rides the shared sudo ticket. There is no third way —
+the core ships no per-plugin activator commands, and a bundled payload
+stays inert until the user installs it through `plugin`.
+
+A loader under a scanned plugin dir
 (`$TERMINAL9_RESOURCE_ROOT/plugins`, `$TERMINAL9_SOURCE_ROOT/plugins`,
 `$TERMINAL9_PLUGIN_DIR`, `~/.config/terminal9/plugins`) is sourced into
-every pane, and a `.so` under one registers in every instance —
-appropriate for installed plugins, wrong for a bundled reference.
-Dormant-shipped plugins instead install BOTH halves outside the scanned
-dirs (example lives at `/usr/share/terminal9/example/`) and activate
-through named pane commands **gated by `sudo -v`**: activation pulls
-executable code into a shell, so it is privileged like 9sandbox/9vm and
-rides the shared sudo ticket — silent while a ticket or `9passwordx`
-window is live. `terminal9.bashrc` carries the two reference
-activators: `example()` sources the loader into the calling pane (and
-surfaces the `.9help` fragment through `TERMINAL9_9HELP_SECTIONS` so
-`9help` advertises what just loaded); `9pyfiglet()` runs the GUI half —
-it spawns `terminal9` with `TERMINAL9_WINDOW_PLUGIN=<id>` and
-`TERMINAL9_NATIVE_PLUGIN_DIR` pointing at the dormant dir so the plugin
-scan finds the `.so`, and the window's pane auto-sources the loader on
-its `EXAMPLE_SOCKET` marker so `fig`/`9py` exist exactly where the
-widget is.
+every pane, and a `.so` under one registers in every instance. The
+bundled reference therefore ships **dormant**: the deb stages
+`example.bash`, `example.9help` and `native-example.so` at
+`/usr/share/terminal9/example/` — outside every scanned dir — so a
+fresh install has no example plugin. `plugin
+/usr/share/terminal9/example/example.bash` turns it into a normal
+installed plugin: the loader is copied to the user plugin dir, sourced
+into every pane, and the window's own panes get it through the regular
+scan — no special-casing anywhere.
+
+Two details the install path does not cover: `plugin` copies only the
+`.bash`, so a dormant-shipped fragment is surfaced by the loader itself
+through `TERMINAL9_9HELP_SECTIONS` (the marker-guarded append — skip it
+when a packaged sidecar already sits beside the loader or the binary's
+glob prints it twice). And the `.so` stays where the payload shipped
+it — the loader's launch command finds it there.
 
 - **Imported tool commands** — `fig`, `figfont`, `figfonts`, `figinfo`
   wrap pyfiglet thinly, probe with `command -v`, and degrade politely.
@@ -160,10 +168,11 @@ widget is.
   invoke `command terminal9 9help "$@"` (the old `command 9help`
   resolves nothing outside a pane and fails).
 - **Window launch** — the loader also owns starting plugin windows:
-  locate the `.so` (user plugins dir first, a build/source dir as
-  fallback), then exec a new terminal9 with
+  `9pyfiglet` locates the `.so` (next to the loader, the user plugins
+  dir, then the dormant payload dir) and spawns a new terminal9 with
   `TERMINAL9_WINDOW_PLUGIN=<id>` and `TERMINAL9_NATIVE_PLUGIN_DIR=<dir>`
-  pointing at wherever the module actually lives. Note the split of
+  pointing at wherever the module actually lives. No gate at launch —
+  installing the loader was the privileged step. Note the split of
   responsibility: the loader *finds* the `.so`; it does not install it —
   placement into `~/.config/terminal9/plugins` is packaging's job
   (`seeds.list` entries applied by `terminal9-plugin-maint`).
