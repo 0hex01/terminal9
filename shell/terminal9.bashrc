@@ -299,10 +299,29 @@ _9passwordx_watch
 _9passwordx_deadline=
 9passwordx() {
     case ${1-} in
+        status|-status|--status)
+            local f=/tmp/9passwordx-$EUID.deadline d now left
+            now=$(date +%s)
+            if [[ -f $f ]] && IFS= read -r d < "$f" && (( d > now )); then
+                _9passwordx_deadline=$d
+                left=$(( d - now ))
+                if /usr/bin/sudo -nv 2>/dev/null; then
+                    printf '9passwordx: armed — %dm %02ds left; sudo credentials cached.\n' \
+                        $(( left / 60 )) $(( left % 60 ))
+                else
+                    printf '9passwordx: armed — %dm %02ds left; sudo ticket lapsed, next sudo will prompt.\n' \
+                        $(( left / 60 )) $(( left % 60 ))
+                fi
+            else
+                _9passwordx_deadline=
+                printf '9passwordx: off.\n'
+            fi
+            return 0 ;;
         ''|*[!0-9]*)
             printf '%s\n' 'Usage: 9passwordx <minutes>' \
                 'Asks for your sudo password once, then keeps it cached' \
-                'for the next N minutes.' >&2
+                'for the next N minutes. 9passwordx status reports the' \
+                'armed state and time left.' >&2
             return 2 ;;
     esac
     (( $1 >= 1 )) || {

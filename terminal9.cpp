@@ -3994,6 +3994,8 @@ Commands
                      terminal9. The ticket watcher kills the record as soon
                      as no terminal9 window exists — including sudo tickets
                      minted in other terminals while terminal9 is closed
+  9passwordx status  Report whether 9passwordx is armed, how long is
+                     left, and whether the sudo ticket is still live
   9passwordo         Turn 9passwordx off: drop the cached sudo
                      credentials immediately
   9signed-on         Require helper hash verification before history unlock (default)

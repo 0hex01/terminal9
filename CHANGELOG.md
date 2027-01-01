@@ -1,10 +1,14 @@
 ## 3.9.39
 
 - Move every pane command off PATH: only `terminal9` stays on PATH.
-  `terminal9 9cmd` dispatcher inside the binary; `9help`, `9history`,
-  `9ram`, `9gui`, `9paste` and `9signed-*`/`9history`/`terminal9-networkctl` moved to
-  /usr/libexec/terminal9/ and are reached through bash functions the
-  pane rcfile defines — nothing `9*` resolves from a bare shell.
+  `terminal9 9cmd` dispatcher inside the binary; `9help`, `9ram`,
+  `9gui`, `9paste` and `terminal9-networkctl` are C++ subcommands;
+  `9history` and `9signed-*` moved to /usr/libexec/terminal9/ — all
+  reached through bash functions the pane rcfile defines, so nothing
+  `9*` resolves from a bare shell.
+- `9passwordx status` (also `-status`/`--status`) reports whether the
+  credential window is armed, how much time is left, and whether the
+  sudo ticket is still live or has lapsed to a prompt.
 
 
 
