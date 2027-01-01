@@ -22,15 +22,12 @@ shell/blesh/ble.sh: $(BLSH_ARCHIVE) $(BLSH_PATCH)
 	touch $@
 
 install: terminal9
-	for name in 9private 9clear 9sandbox 9vm 9vm-gui 9vmopen 9vmdelete 9vmpause 9pause vmpause 9vm-pause 9netns 9sandbox-net 9save 9open 9delete; do install -Dm755 network/pane-command "$(DESTDIR)$(PREFIX)/bin/$$name"; done
-	install -Dm755 shell/9ram "$(DESTDIR)$(PREFIX)/bin/9ram"
-	install -Dm755 shell/9paste "$(DESTDIR)$(PREFIX)/bin/9paste"
-	install -Dm755 shell/9gui "$(DESTDIR)$(PREFIX)/bin/9gui"
-	install -Dm755 shell/9history "$(DESTDIR)$(PREFIX)/bin/9history"
-	install -Dm755 shell/9help "$(DESTDIR)$(PREFIX)/bin/9help"
-	install -Dm755 shell/9signed-on "$(DESTDIR)$(PREFIX)/bin/9signed-on"
-	install -Dm755 shell/9signed-off "$(DESTDIR)$(PREFIX)/bin/9signed-off"
-	install -Dm755 shell/9signed-status "$(DESTDIR)$(PREFIX)/bin/9signed-status"
+	# 9* pane commands live in the binary (terminal9 9cmd/9help/9paste/
+	# 9ram/9gui) or /usr/libexec/terminal9 — nothing 9* goes on PATH.
+	install -Dm755 shell/9history "$(DESTDIR)$(PREFIX)/libexec/terminal9/9history"
+	install -Dm755 shell/9signed-on "$(DESTDIR)$(PREFIX)/libexec/terminal9/9signed-on"
+	install -Dm755 shell/9signed-off "$(DESTDIR)$(PREFIX)/libexec/terminal9/9signed-off"
+	install -Dm755 shell/9signed-status "$(DESTDIR)$(PREFIX)/libexec/terminal9/9signed-status"
 	install -Dm755 terminal9 "$(DESTDIR)$(PREFIX)/bin/terminal9"
 	install -Dm644 shell/terminal9.desktop "$(DESTDIR)$(PREFIX)/share/applications/terminal9.desktop"
 	install -Dm644 shell/terminal9.bashrc "$(DESTDIR)$(PREFIX)/share/terminal9/terminal9.bashrc"

@@ -56,7 +56,7 @@ The pane contract has three parts:
    `TERMINAL9_PANE_HANDOFF`, `TERMINAL9_HISTORY_BIN`, `TERMINAL9_BIN`,
    `TERMINAL9_RESOURCE_ROOT`, `TERMINAL9_SOURCE_ROOT`,
    `TERMINAL9_LAUNCHER`, `TERMINAL9_RAM_LAUNCHER`. Skip them and pane
-   tools break — `/usr/bin/9help` runs `set -u` and crashes on the
+   tools break — `terminal9 9help` runs `set -u` and crashes on the
    unbound variable; that bug is why the contract is spelled out.
 2. **Broker lease.** When the network broker is installed, the pane
    spawns through it: the module pipes a lease fd (fd 3) into

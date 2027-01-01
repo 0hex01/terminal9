@@ -44,16 +44,41 @@ elif [[ $_terminal9_history_enabled && $_terminal9_history_file != /dev/null && 
     _terminal9_history_open "$_terminal9_legacy_file"
 fi
 unset _terminal9_legacy _terminal9_history_file _terminal9_history_enabled _terminal9_legacy_file
+# 9* pane commands are no longer PATH executables — they are `terminal9`
+# subcommands (the binary is the only thing on PATH). The functions below
+# are what make the names typeable inside a pane. The two script-backed
+# commands (9history's curses browser, the 9signed-* policy tools) live in
+# libexec and are reached the same way.
+_terminal9_libexec=${TERMINAL9_LIBEXEC:-/usr/libexec/terminal9}
+if [[ ! -d $_terminal9_libexec && -n ${TERMINAL9_SOURCE_ROOT:-} ]]; then
+    _terminal9_libexec=$TERMINAL9_SOURCE_ROOT/shell
+fi
+
+for _c in 9private 9clear 9sandbox 9vm 9vm-gui 9vmopen 9vmdelete 9vmpause \
+          9pause vmpause 9vm-pause 9netns 9sandbox-net 9save 9open 9delete; do
+    eval "$_c() { command terminal9 9cmd $_c \"\$@\"; }"
+done
+unset _c
+
+9help()  { command terminal9 9help "$@"; }
+9paste() { command terminal9 9paste "$@"; }
+9ram()   { command terminal9 9ram "$@"; }
+9gui()   { command terminal9 9gui "$@"; }
+
+9signed-on()     { command "$_terminal9_libexec/9signed-on" "$@"; }
+9signed-off()    { command "$_terminal9_libexec/9signed-off" "$@"; }
+9signed-status() { command "$_terminal9_libexec/9signed-status" "$@"; }
+
 # `9history` in a memory-only pane re-runs the spawn unlock so history loads
 # into THIS shell — a child process can't inject history into its parent.
-# In an unlocked pane it falls through to the curses browser binary.
+# In an unlocked pane it falls through to the curses browser in libexec.
 9history() {
     if [[ ${TERMINAL9_HISTORY_SESSION_ACTIVE-} != 1 ]] &&
        declare -F _terminal9_history_open >/dev/null; then
         _terminal9_history_open "${TERMINAL9_LEGACY_HISTORY_FILE:-${HISTFILE:-$HOME/.bash_history}}"
         [[ ${TERMINAL9_HISTORY_SESSION_ACTIVE-} == 1 ]] || return 0
     fi
-    command 9history "$@"
+    command "$_terminal9_libexec/9history" "$@"
 }
 
 # Format only interactive queries. Preserve raw output for pipes and scripts.

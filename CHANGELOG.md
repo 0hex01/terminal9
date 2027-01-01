@@ -1,3 +1,12 @@
+## 3.9.39
+
+- Move every `9*` command off PATH: pane-command socket stubs are now a
+  `terminal9 9cmd` dispatcher inside the binary; `9help`, `9history`,
+  `9ram`, `9gui`, `9paste` and `9signed-*` moved to
+  /usr/libexec/terminal9/ and are reached through bash functions the
+  pane rcfile defines — nothing `9*` resolves from a bare shell.
+
+
 
 ## 3.9.38
 

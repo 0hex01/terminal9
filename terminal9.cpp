@@ -43,7 +43,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.38";
+static const char *TERMINAL9_VERSION = "3.9.39";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -3757,12 +3757,622 @@ static gboolean close_for_ram_restart(gpointer)
     return G_SOURCE_REMOVE;
 }
 
+// ---------------------------------------------------------------- 9help
+// `terminal9 9help` — the C++ port of shell/9help. Prints the shortcut
+// table (reflecting overrides in shortcuts.conf), the command reference,
+// then every *.9help fragment in the plugin dirs. Nothing on PATH is
+// called 9help anymore; panes reach it through a bash function.
+
+static gchar *t9help_conf_path(void)
+{
+    return g_build_filename(g_get_user_config_dir(), "terminal9",
+                            "shortcuts.conf", nullptr);
+}
+
+// sc_lookup <id> <default>: saved binding or the default accel.
+static std::string t9help_lookup(const char *id, const char *def)
+{
+    static gchar *conf_text = nullptr;
+    static bool loaded = false;
+    if (!loaded) {
+        loaded = true;
+        g_autofree gchar *path = t9help_conf_path();
+        g_file_get_contents(path, &conf_text, nullptr, nullptr);
+    }
+    if (conf_text) {
+        std::string prefix = std::string(id) + "=";
+        gchar **lines = g_strsplit(conf_text, "\n", -1);
+        for (gchar **lp = lines; *lp; lp++)
+            if (g_str_has_prefix(*lp, prefix.c_str())) {
+                std::string v = *lp + prefix.size();
+                g_strfreev(lines);
+                return v;
+            }
+        g_strfreev(lines);
+    }
+    return def;
+}
+
+// sc_pretty: "<Control><Shift>t" -> "Ctrl+Shift+T"
+static std::string t9help_pretty(const std::string &accel)
+{
+    static const struct { const char *in, *out; } keymap[] = {
+        {"Control","Ctrl"},{"Primary","Ctrl"},{"Shift","Shift"},
+        {"Mod1","Alt"},{"Alt","Alt"},{"Mod4","Super"},{"Super","Super"},
+        {"Meta","Meta"},{"Hyper","Hyper"},{"Release",""},
+        {"equal","="},{"plus","+"},{"minus","-"},{"comma",","},
+        {"period","."},{"slash","/"},{"backslash","\\"},
+        {"semicolon",";"},{"apostrophe","'"},{"quotedbl","\""},
+        {"grave","`"},{"asciitilde","~"},{"bracketleft","["},
+        {"bracketright","]"},{"underscore","_"},{"colon",":"},
+        {"question","?"},{"exclam","!"},{"at","@"},{"numbersign","#"},
+        {"dollar","$"},{"percent","%"},{"asciicircum","^"},
+        {"ampersand","&"},{"asterisk","*"},{"parenleft","("},
+        {"parenright",")"},{"less","<"},{"greater",">"},{"bar","|"},
+        {"braceleft","{"},{"braceright","}"},{"space","Space"},
+        {"Prior","PageUp"},{"Next","PageDown"}};
+    std::string norm = accel;
+    for (char &c : norm)
+        if (c == '<' || c == '>')
+            c = ' ';
+    std::string out;
+    gchar **toks = g_strsplit_set(norm.c_str(), " \t", -1);
+    for (gchar **tp = toks; *tp; tp++) {
+        if (!**tp)
+            continue;
+        const char *mapped = nullptr;
+        for (const auto &m : keymap)
+            if (!strcmp(m.in, *tp)) {
+                mapped = m.out;
+                break;
+            }
+        std::string tok;
+        if (mapped) {
+            if (!*mapped)
+                continue;                 // Release etc.
+            tok = mapped;
+        } else if (strlen(*tp) == 1) {
+            tok = std::string(1, g_ascii_toupper((*tp)[0]));
+        } else {
+            tok = *tp;
+        }
+        if (!out.empty())
+            out += '+';
+        out += tok;
+    }
+    g_strfreev(toks);
+    return out;
+}
+
+// sc_arrow: arrow-group binding -> "Alt+Arrow"
+static std::string t9help_arrow(const std::string &accel)
+{
+    std::string p = t9help_pretty(accel);
+    for (const char *dir : {"Right", "Left", "Up", "Down"})
+        if (g_str_has_suffix(p.c_str(), dir))
+            return p.substr(0, p.size() - strlen(dir)) + "Arrow";
+    return p;
+}
+
+static void t9help_row(const char *id, const char *def, const char *desc,
+                       bool arrow = false)
+{
+    std::string key = arrow
+        ? t9help_arrow(t9help_lookup(id, def))
+        : t9help_pretty(t9help_lookup(id, def));
+    g_print("  %-22s %s\n", key.c_str(), desc);
+}
+
+// Cat every *.9help file in a plugin dir (sorted like a shell glob).
+static void t9help_print_fragments(const gchar *dir)
+{
+    GDir *d = g_dir_open(dir, 0, nullptr);
+    if (!d)
+        return;
+    GList *names = nullptr;
+    const gchar *name;
+    while ((name = g_dir_read_name(d)))
+        if (g_str_has_suffix(name, ".9help"))
+            names = g_list_prepend(names, g_strdup(name));
+    g_dir_close(d);
+    names = g_list_sort(names, (GCompareFunc)strcmp);
+    for (GList *l = names; l; l = l->next) {
+        g_autofree gchar *path =
+            g_build_filename(dir, (const gchar *)l->data, nullptr);
+        gchar *text = nullptr;
+        gsize len = 0;
+        if (g_file_get_contents(path, &text, &len, nullptr)) {
+            fwrite(text, 1, len, stdout);
+            g_free(text);
+        }
+    }
+    g_list_free_full(names, g_free);
+}
+
+static int t9help_main(int argc, char **argv)
+{
+    if (argc == 2 &&
+        (!strcmp(argv[1], "--version") || !strcmp(argv[1], "-V"))) {
+        g_print("9help (Terminal9 %s)\n", TERMINAL9_VERSION);
+        return 0;
+    }
+
+    g_print(R"HELP(Terminal9 keyboard shortcuts and commands
+
+Windows and panes
+)HELP");
+    t9help_row("new-tab",     "<Control><Shift>t", "Open a tab");
+    t9help_row("new-window",  "<Control><Alt>n",   "Open a window");
+    t9help_row("split-h",     "<Control><Shift>o", "Split side by side");
+    t9help_row("split-v",     "<Control><Shift>e", "Split top and bottom");
+    t9help_row("focus-panes", "<Alt>Right",
+        "Focus next pane (Right/Down) or previous pane (Left/Up)", true);
+    t9help_row("close-pane",  "<Control><Shift>w", "Close current pane or tab");
+    t9help_row("quit-window", "<Control><Shift>q", "Quit current window");
+    t9help_row("close-child", "<Control><Shift>b",
+        "Close windows spawned from this window");
+    t9help_row("close-other", "<Control><Shift>n",
+        "Close all other Terminal9 windows");
+    t9help_row("prefs",       "<Control><Shift>p", "Open Preferences");
+    t9help_row("zoom-in",     "<Control>equal",    "Zoom in");
+    t9help_row("zoom-out",    "<Control>minus",    "Zoom out");
+    t9help_row("zoom-reset",  "<Control>0",        "Reset zoom");
+    t9help_row("fullscreen",  "F11",               "Toggle fullscreen");
+    t9help_row("rollup",      "F12",               "Roll up to the title bar or restore");
+
+    g_print(R"HELP(
+Selection and Bash input
+)HELP");
+    t9help_row("select-text", "<Shift>Right",
+        "Extend selection; reverse direction to shrink it", true);
+    t9help_row("copy",        "<Control><Shift>c", "Copy selection");
+    t9help_row("paste",       "<Control><Shift>v",
+        "Paste clipboard (Shift+Insert also works)");
+
+    g_print(R"HELP(  Esc                    Clear selection or cancel a Terminal9 password prompt
+  Middle-click           Paste the primary selection
+  Up / Down Arrow        Browse command history
+  Right Arrow            Accept one suggested history character in Bash
+  Enter                  Run complete input; continue editing unfinished syntax
+
+  Rebind a shortcut: Help -> Keyboard Shortcuts, click a key, press a new
+  combo, Save. Delete removes your overrides and restores the defaults.
+
+Commands
+  9help              Show this reference
+  plugin <file.bash> Copy a plugin to persistent user storage and load it now
+  list plugins       Show plugin files loaded in this pane
+  delete plugins     Remove a user plugin and its registered bundle files
+  9paste off         Skip multiline paste confirmation across Terminal9 instances
+  9paste on          Restore multiline paste confirmation (the default)
+  9paste status      Show the current preference
+  9history           Browse history; d marks, s saves, c then y clears all
+  9private on|off|status   Turn private output on/off or check this pane
+  9clear             Clear the visible screen and scrollback in this pane
+  9sandbox           Replace this pane with the offline bubblewrap sandbox
+                     Fresh sudo password verification is required
+  9vm                Replace this pane with a headless Debian VM
+                     Network is on (QEMU NAT); no host folders or GUI are shared
+                     Fresh sudo password verification is required
+                     Ctrl+C interrupts guest programs; exit shuts down the VM
+  9vm-gui / 9vm gui  Replace this pane with a desktop Debian VM in a QEMU window
+  9ram               Restart this window in a volatile RAM-backed session
+                     Outbound network is on; sudo/apt changes stay in RAM
+                     Fresh sudo password verification is required
+  9save              Open the name/overwrite dialog for a sandbox or VM disk
+  9open              Reopen saved sandbox state, or a VM when in a VM pane;
+                     fresh sudo password verification is required
+  9delete            Delete saved sandbox state, or a VM disk in a VM pane
+  9vmopen            Open a saved VM disk from any pane (password required)
+  9vmdelete          Permanently delete a saved VM disk
+  9vmpause / 9pause  (also vmpause and 9vm-pause)
+                     Name the VM if unsaved, snapshot RAM/device state,
+                     and return to a regular pane; reopen with 9vmopen —
+                     paused VMs show (paused) in the open lists
+  9apt pkg [pkg...]  Download .debs and dependencies into /work/share/apt
+                     (sandbox only; needs network — run 9sandbox-net on first)
+  9install file.deb  Extract a .deb into /work without root (sandbox only)
+  9netns             Move this pane into its own network namespace (pasta);
+                     127.0.0.1 becomes pane-local, destinations need approval
+  9netns off         Return this pane to the host network (regular pane);
+                     127.0.0.1 is the host loopback again
+  9gui <cmd>         Load a GUI program outside the pane's network cgroup so
+                     it can accept inbound connections like a desktop app
+                     Usage: 9gui <program> [args...]  e.g. 9gui mixer, 9gui vlc
+  9sandbox-net on    Request network access in the sandbox (sudo approval)
+  9sandbox-net off   Immediately block sandbox network traffic again
+  9sandbox-net status   Show off, pending, or on (destination approvals apply)
+  9passwordx N       Ask for the sudo password once, then keep it cached
+                     for the next N minutes — sudo, plugin commands and
+                     networkctl stop prompting while active (the ticket is
+                     refreshed each prompt; an idle pane can lapse early
+                     under sudo's own timeout). WARNING: tickets are
+                     per-user — every process under your account can sudo
+                     silently while a terminal9 window is open, not just
+                     terminal9. The ticket watcher kills the record as soon
+                     as no terminal9 window exists — including sudo tickets
+                     minted in other terminals while terminal9 is closed
+  9passwordo         Turn 9passwordx off: drop the cached sudo
+                     credentials immediately
+  9signed-on         Require helper hash verification before history unlock (default)
+  9signed-off        Disable helper hash verification (sudo; high risk)
+  9signed-status     Show whether signed-artifact enforcement is enabled
+
+
+  terminal9          Launch Terminal9
+  terminal9 --version   Show the installed Terminal9 version
+  exit               Close a regular pane; in a sandbox, return to regular shell;
+                     in RAM mode, close the RAM window and reopen regular Terminal9
+
+Network controls (inside the affected pane, with the broker installed)
+  terminal9-networkctl status    Show approval mode; no password required
+  terminal9-networkctl disable   Stop asking in this pane only; needs sudo
+  terminal9-networkctl enable    Require approval again and clear prior grants;
+                                 needs sudo
+
+Debian package helpers
+  command | wrap     Word-wrap the command's output
+  apt                Format interactive search, show, list and policy output
+  apt-cache          Format interactive search, show, showpkg and policy output
+  dpkg -l / --list   Format interactive package listings
+)HELP");
+
+    // Plugin help fragments: <name>.9help files next to loaders, printed
+    // after the core list.
+    const char *roots[] = {
+        g_getenv("TERMINAL9_RESOURCE_ROOT"),
+        g_getenv("TERMINAL9_SOURCE_ROOT")};
+    for (const char *root : roots) {
+        if (!root || !*root)
+            continue;
+        g_autofree gchar *dir =
+            g_build_filename(root, "plugins", nullptr);
+        t9help_print_fragments(dir);
+    }
+    const char *plugdir = g_getenv("TERMINAL9_PLUGIN_DIR");
+    if (plugdir && *plugdir)
+        t9help_print_fragments(plugdir);
+    g_autofree gchar *confdir = g_build_filename(
+        g_get_user_config_dir(), "terminal9", "plugins", nullptr);
+    t9help_print_fragments(confdir);
+    return 0;
+}
+
+// --------------------------------------------------------- 9paste/9ram/9gui
+// Small pane commands ported from shell/ scripts — flag toggles and
+// launcher wrappers don't need interpreter processes on PATH.
+
+static int t9paste_main(int argc, char **argv)
+{
+    g_autofree gchar *dir = g_build_filename(g_get_user_config_dir(),
+                                           "terminal9", nullptr);
+    g_autofree gchar *flag = g_build_filename(
+        dir, "multiline-paste-confirmation-off", nullptr);
+    const char *action = argc == 2 ? argv[1] : "";
+    if (argc == 2 && (!strcmp(action, "--version") ||
+                      !strcmp(action, "-V"))) {
+        g_print("9paste (Terminal9 %s)\n", TERMINAL9_VERSION);
+        return 0;
+    }
+    if (argc == 2 && !strcmp(action, "off")) {
+        g_mkdir_with_parents(dir, 0700);
+        int fd = open(flag, O_WRONLY | O_CREAT | O_CLOEXEC, 0600);
+        if (fd >= 0)
+            close(fd);
+    } else if (argc == 2 && !strcmp(action, "on")) {
+        unlink(flag);
+    } else if (argc > 1 && strcmp(action, "status")) {
+        g_printerr("Usage: 9paste [on|off|status]\n"
+                   "  e.g. 9paste off    # stop confirming multiline "
+                   "pastes\n");
+        return 2;
+    }
+    g_print("Multiline paste confirmation: %s\n",
+            g_file_test(flag, G_FILE_TEST_EXISTS) ? "off" : "on");
+    return 0;
+}
+
+static int t9ram_main(int argc, char **argv)
+{
+    if (argc == 2 && (!strcmp(argv[1], "--version") ||
+                      !strcmp(argv[1], "-V"))) {
+        g_print("9ram (Terminal9 %s)\n", TERMINAL9_VERSION);
+        return 0;
+    }
+    if (g_strcmp0(g_getenv("TERMINAL9_RAM_SESSION"), "1") == 0) {
+        g_printerr("Already in a RAM session. Type exit to close it and "
+                   "reopen regular Terminal9.\n");
+        return 1;
+    }
+    g_print("9ram will replace this Terminal9 window. Running processes "
+            "in it will stop.\n");
+    g_print("The session uses tmpfs; Linux may swap tmpfs pages, and "
+            "network/desktop effects persist.\n");
+    g_print("Continue? [y/N] ");
+    fflush(stdout);
+    char answer[8] = {0};
+    if (!fgets(answer, sizeof answer, stdin) ||
+        (answer[0] != 'y' && answer[0] != 'Y')) {
+        g_print("Canceled.\n");
+        return 0;
+    }
+    const char *launcher = g_getenv("TERMINAL9_RAM_LAUNCHER");
+    if (!launcher || !*launcher)
+        launcher = "/usr/libexec/terminal9-network/ram-session";
+    if (!g_file_test(launcher, G_FILE_TEST_EXISTS)) {
+        g_printerr("9ram: Terminal9 RAM launcher is missing.\n");
+        return 1;
+    }
+    const char *auth = g_getenv("TERMINAL9_SESSION_AUTH");
+    if ((!auth || !*auth))
+        auth = "/usr/libexec/terminal9-network/session-auth";
+    const char *source_root = g_getenv("TERMINAL9_SOURCE_ROOT");
+    g_autofree gchar *src_auth = source_root && *source_root
+        ? g_build_filename(source_root, "network", "session-auth.py",
+                           nullptr)
+        : nullptr;
+    if (!g_file_test(auth, G_FILE_TEST_EXISTS) && src_auth &&
+        g_file_test(src_auth, G_FILE_TEST_EXISTS))
+        auth = src_auth;
+    if (!g_file_test(auth, G_FILE_TEST_EXISTS)) {
+        g_printerr("9ram: Terminal9 session password verifier is "
+                   "missing.\n");
+        return 1;
+    }
+    {
+        gchar *auth_argv[] = {(gchar *)"/usr/bin/python3", (gchar *)"-I",
+                              (gchar *)auth, (gchar *)"9ram", nullptr};
+        gint status = 0;
+        GError *error = nullptr;
+        if (!g_spawn_sync(nullptr, auth_argv, nullptr, G_SPAWN_DEFAULT,
+                          nullptr, nullptr, nullptr, nullptr, &status,
+                          &error) ||
+            !g_spawn_check_wait_status(status, nullptr)) {
+            g_clear_error(&error);
+            return 1;
+        }
+    }
+    gchar *argv2[] = {(gchar *)"/usr/bin/python3", (gchar *)"-I",
+                      (gchar *)launcher, nullptr};
+    execv("/usr/bin/python3", argv2);
+    g_printerr("9ram: failed to launch RAM session.\n");
+    return 1;
+}
+
+static int t9gui_main(int argc, char **argv)
+{
+    if (argc == 2 && (!strcmp(argv[1], "--version") ||
+                      !strcmp(argv[1], "-V"))) {
+        g_print("9gui (Terminal9 %s)\n", TERMINAL9_VERSION);
+        return 0;
+    }
+    if (argc < 2) {
+        g_printerr("Usage: 9gui <command> [args...]\n"
+                   "Runs the program outside this pane's network cgroup "
+                   "so it can\naccept inbound connections like a normal "
+                   "desktop app.\nExamples:\n"
+                   "  9gui vlc                          # VLC's :8090 "
+                   "remote accepts connections\n"
+                   "  9gui python3 -m http.server 8090  # LAN can reach "
+                   "the file server\n");
+        return 2;
+    }
+    g_autofree gchar *unit =
+        g_strdup_printf("t9gui-%ld-%ld", (long)time(nullptr),
+                        (long)getpid());
+    g_autofree gchar **run = g_new0(gchar *, argc + 7);
+    gint i = 0;
+    run[i++] = (gchar *)"systemd-run";
+    run[i++] = (gchar *)"--user";
+    run[i++] = (gchar *)"--scope";
+    run[i++] = (gchar *)"--quiet";
+    run[i++] = (gchar *)"--collect";
+    run[i++] = (gchar *)"--unit";
+    run[i++] = unit;
+    run[i++] = (gchar *)"--";
+    for (gint a = 1; a < argc; a++)
+        run[i++] = argv[a];
+    execvp(run[0], run);
+    g_printerr("9gui: failed to launch systemd-run.\n");
+    return 1;
+}
+
+// ---------------------------------------------------------------- 9cmd
+
+struct T9CmdByte { const char *action; const char *byte; };
+struct T9CmdSpec {
+    const char *name;
+    const T9CmdByte *bytes;
+    bool net;                     // SOCK_SEQPACKET to /run/net
+    const char *example;          // usage hint or nullptr
+};
+
+static const T9CmdByte t9c_private[] = {
+    {"on", "P"}, {"off", "p"}, {"status", "?"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_clear[]    = {{"", "C"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_sandbox[]  = {{"", "S"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_vm[]       = {{"", "M"}, {"gui", "G"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_vmopen[]   = {{"", "Q"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_vmdel[]    = {{"", "X"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_vmgui[]    = {{"", "G"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_pause[]    = {{"", "U"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_netns[]    = {{"", "N"}, {"off", "n"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_sandnet[]  = {
+    {"on", "net-on"}, {"off", "net-off"}, {"status", "net-status"},
+    {nullptr, nullptr}};
+static const T9CmdByte t9c_save[]     = {{"", "V"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_open[]     = {{"", "O"}, {nullptr, nullptr}};
+static const T9CmdByte t9c_delete[]   = {{"", "D"}, {nullptr, nullptr}};
+
+static const T9CmdSpec t9_commands[] = {
+    {"9private",     t9c_private, false,
+     "9private on     # stop scrollback in this pane"},
+    {"9clear",       t9c_clear,   false, nullptr},
+    {"9sandbox",     t9c_sandbox, false, nullptr},
+    {"9vm",          t9c_vm,      false,
+     "9vm gui         # start the Debian desktop in QEMU"},
+    {"9vmopen",      t9c_vmopen,  false, nullptr},
+    {"9vmdelete",    t9c_vmdel,   false, nullptr},
+    {"9vm-gui",      t9c_vmgui,   false,
+     "9vm-gui         # same as 9vm gui"},
+    {"9vmpause",     t9c_pause,   false, nullptr},
+    {"9pause",       t9c_pause,   false, nullptr},
+    {"vmpause",      t9c_pause,   false, nullptr},
+    {"9vm-pause",    t9c_pause,   false, nullptr},
+    {"9netns",       t9c_netns,   false,
+     "9netns off      # return the pane to the host network"},
+    {"9sandbox-net", t9c_sandnet, true,
+     "9sandbox-net on      # request network for the sandbox\n"
+     "  9sandbox-net status   # off, pending or on"},
+    {"9save",        t9c_save,    false, nullptr},
+    {"9open",        t9c_open,    false, nullptr},
+    {"9delete",      t9c_delete,  false, nullptr},
+    {nullptr, nullptr, false, nullptr}};
+
+// Persist user-visible pane state into the sandbox workspace conf so
+// 9save/9open can restore it. Only inside a sandbox (the GUI sets
+// TERMINAL9_SANDBOX_CONF); a missing or unwritable file is not an error.
+static void pane_command_conf_update(const char *key, const char *value)
+{
+    const char *path = g_getenv("TERMINAL9_SANDBOX_CONF");
+    if (!path)
+        return;
+    gchar *text = nullptr;
+    g_file_get_contents(path, &text, nullptr, nullptr);
+    GString *out = g_string_new(nullptr);
+    gboolean done = FALSE;
+    if (text) {
+        gchar **lines = g_strsplit(text, "\n", -1);
+        for (gchar **lp = lines; *lp; lp++) {
+            g_autofree gchar *stripped = g_strstrip(g_strdup(*lp));
+            if (*stripped && *stripped != '#' &&
+                g_str_has_prefix(stripped, key) &&
+                stripped[strlen(key)] == '=') {
+                g_string_append_printf(out, "%s=%s\n", key, value);
+                done = TRUE;
+            } else {
+                g_string_append_printf(out, "%s\n", *lp);
+            }
+        }
+        g_strfreev(lines);
+    }
+    if (!done)
+        g_string_append_printf(out, "%s=%s\n", key, value);
+    g_file_set_contents(path, out->str, -1, nullptr);
+    g_string_free(out, TRUE);
+    g_free(text);
+}
+
+static int pane_command_run(const char *name, const char *action)
+{
+    const T9CmdSpec *spec = nullptr;
+    for (const T9CmdSpec *s = t9_commands; s->name; s++)
+        if (!strcmp(s->name, name))
+            spec = s;
+    if (!spec) {
+        g_printerr("%s is not a Terminal9 pane command.\n", name);
+        return 1;
+    }
+    if (!strcmp(action, "-V") || !strcmp(action, "--version")) {
+        g_print("%s (Terminal9 %s)\n", name, TERMINAL9_VERSION);
+        return 0;
+    }
+    const char *byte = nullptr;
+    for (const T9CmdByte *b = spec->bytes; b->action || b->byte; b++)
+        if (b->action && !strcmp(b->action, action))
+            byte = b->byte;
+    if (!byte) {
+        GString *usage = g_string_new(nullptr);
+        for (const T9CmdByte *b = spec->bytes; b->action; b++)
+            if (*b->action) {
+                if (usage->len)
+                    g_string_append_c(usage, '|');
+                g_string_append(usage, b->action);
+            }
+        g_printerr("Usage: %s %s%s%s\n", name, usage->str,
+                   spec->example ? "\nExamples:\n  " : "",
+                   spec->example ? spec->example : "");
+        g_string_free(usage, TRUE);
+        return 1;
+    }
+
+    const char *path = spec->net ? "/run/net"
+                                 : g_getenv("TERMINAL9_PANE_SOCKET");
+    GError *error = nullptr;
+    GSocket *sock = g_socket_new(G_SOCKET_FAMILY_UNIX,
+        spec->net ? G_SOCKET_TYPE_SEQPACKET : G_SOCKET_TYPE_STREAM,
+        G_SOCKET_PROTOCOL_DEFAULT, &error);
+    GSocketAddress *addr =
+        path ? g_unix_socket_address_new(path) : nullptr;
+    gchar reply[257] = {0};
+    gssize n = 0;
+    gboolean connected = sock && addr &&
+        g_socket_connect(sock, addr, nullptr, nullptr);
+    if (connected) {
+        g_socket_send(sock, byte, strlen(byte), nullptr, nullptr);
+        n = g_socket_receive(sock, reply, sizeof reply - 1,
+                             nullptr, nullptr);
+        g_socket_close(sock, nullptr);
+    }
+    if (!connected || n <= 0) {
+        g_printerr("%s\n", connected
+            ? "Pane command did not complete."
+            : spec->net ? "This command requires a sandboxed pane."
+                        : "This command requires an updated Terminal9 pane.");
+        return 1;
+    }
+    reply[n] = 0;
+    g_print("%s%s\n", spec->net ? "Sandbox network: " : "", reply);
+
+    if (!strcmp(name, "9sandbox-net")) {
+        if (g_str_has_prefix(reply, "on"))
+            pane_command_conf_update("net", "on");
+        else if (g_str_has_prefix(reply, "pending"))
+            pane_command_conf_update("net", "pending");
+        else if (g_str_has_prefix(reply, "off"))
+            pane_command_conf_update("net", "off");
+    } else if (!strcmp(name, "9private")) {
+        const char *tail = strrchr(reply, ':');
+        tail = tail ? tail + 1 : reply;
+        while (*tail == ' ')
+            tail++;
+        if (!strncmp(tail, "on", 2))
+            pane_command_conf_update("private", "on");
+        else if (!strncmp(tail, "off", 3))
+            pane_command_conf_update("private", "off");
+    }
+    return 0;
+}
+
+static int pane_command_main(int argc, char **argv)
+{
+    if (argc < 2) {
+        g_printerr("Usage: terminal9 9cmd <command> [action]\n");
+        return 1;
+    }
+    if (argc > 3) {
+        g_printerr("Usage: %s [action]\n", argv[1]);
+        return 1;
+    }
+    return pane_command_run(argv[1], argc == 3 ? argv[2] : "");
+}
+
 // ---------------------------------------------------------------- main
 
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--history-session"))
         return history_store::session();
+    if (argc >= 2 && !strcmp(argv[1], "9cmd"))
+        return pane_command_main(argc - 1, argv + 1);
+    if (argc >= 2 && !strcmp(argv[1], "9help"))
+        return t9help_main(argc - 1, argv + 1);
+    if (argc >= 2 && !strcmp(argv[1], "9paste"))
+        return t9paste_main(argc - 1, argv + 1);
+    if (argc >= 2 && !strcmp(argv[1], "9ram"))
+        return t9ram_main(argc - 1, argv + 1);
+    if (argc >= 2 && !strcmp(argv[1], "9gui"))
+        return t9gui_main(argc - 1, argv + 1);
     if (argc == 2 && !strcmp(argv[1], "--history-edit-session"))
         return history_store::session(true);
     if (argc == 2 && !strcmp(argv[1], "--version")) {

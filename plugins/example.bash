@@ -208,7 +208,7 @@ HELP
 # ----------------------------------------------------------------------------
 # 4. 9help — TWO ways to add a section to the pane's built-in help
 #
-#   A) FRAGMENT (unconditional): /usr/bin/9help cats every `*.9help` file
+#   A) FRAGMENT (unconditional): `terminal9 9help` cats every `*.9help` file
 #      sitting next to the loaders in any plugin directory, after the core
 #      command list. `example.9help` beside this loader documents
 #      fig/figfont/figfonts/figinfo — commands valid in ANY pane, so they
@@ -254,7 +254,7 @@ fi
 # array is empty there), and it must exist BEFORE the marker check above
 # runs in case another loader registered a section earlier in the scan.
 9help() {
-    command 9help "$@"                        # system help + *.9help fragments
+    command terminal9 9help "$@"                        # system help + *.9help fragments
     local fn
     for fn in ${TERMINAL9_9HELP_SECTIONS[@]-}; do
         declare -F "$fn" >/dev/null 2>&1 && "$fn"
