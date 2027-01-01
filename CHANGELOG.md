@@ -1,4 +1,23 @@
 
+## 3.9.36
+
+- ABI: documented the plugin-window keybinding contract end to end —
+  terminal9-native-plugin.h "Keyboard shortcuts in plugin windows —
+  REQUIRED", README section, abi.html KEYBOARD + pane-env articles, and
+  plugins/terminal9-window-controls.h shipped as the shared helper.
+- plugins/native-example.cpp rebuilt into the sectioned reference
+  implementation: brokered 12-row pane on top, pane env contract
+  (TERMINAL9_RESOURCE_ROOT/SOURCE_ROOT/LAUNCHER/RAM_LAUNCHER — fixes
+  9help's set -u crash), root+VTE key-press-event shortcut dispatch via
+  t9_shortcut_for_event, pyfiglet app widget (font + size combos,
+  mirror/flip toggles, copy/save), per-window control socket + shared
+  dispatch, title from descriptor name.
+- plugins/example.bash rewritten as the heavily-commented loader
+  reference: fig/figfont/figfonts/figinfo mirror into the widget
+  (text -> entry, font -> combo) inside example windows, 9py widget
+  commands over the socket, window-gated 9help section via
+  TERMINAL9_9HELP_SECTIONS; example.9help documents the full fig surface.
+
 ## 3.9.35
 
 - Batch window launches (9full opens a window per report) no longer prompt

@@ -5,11 +5,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0hex01/terminal9-3.9.33.git"
+    "url": "git+https://github.com/0hex01/terminal9-3.9.36.git"
   },
   "homepage": "https://terminal9.neocities.org",
   "bugs": {
-    "url": "https://github.com/0hex01/terminal9-3.9.33/issues"
+    "url": "https://github.com/0hex01/terminal9-3.9.36/issues"
   },
   "keywords": [
     "terminal",
@@ -33,7 +33,7 @@
     "VM.md",
     "LICENSE",
     "truck-kun-outrun.jpg",
-    "terminal9_3.9.35_amd64.deb",
+    "terminal9_3.9.36_amd64.deb",
     "CHANGELOG.md"
   ],
   "publishConfig": {
