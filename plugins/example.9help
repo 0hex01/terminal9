@@ -1,0 +1,5 @@
+ EXAMPLE PLUGIN — figlet text commands (defined by plugins/example.bash)
+   fig <text>              render text as ASCII art (all pyfiglet flags pass through)
+   figfont <font> <text>   render with a named font
+   figfonts                list installed fonts        figinfo <font>  font info
+   fig -f banner -c cyan T9     font + color            fig -r/-F text  mirror/flip

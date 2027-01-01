@@ -1,4 +1,8 @@
 #include "terminal9-native-plugin.h"
+#include <vte/vte.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <initializer_list>
 
 namespace {
 
@@ -6,6 +10,15 @@ struct ExampleInstance {
     const Terminal9NativeHostV1 *host;
     GtkWidget *window;
     GtkWidget *entry;
+    GtkWidget *figlet_view;
+    GtkWidget *vte;
+    gboolean private_mode;
+};
+
+/* Accumulates one pyfiglet render's stdout until the child closes the pipe. */
+struct FigletRender {
+    ExampleInstance *instance;
+    GString *out;
 };
 
 void show_message(GtkWidget *, gpointer data)
@@ -17,6 +30,182 @@ void show_message(GtkWidget *, gpointer data)
 }
 
 void close_window(GtkButton *, gpointer data)
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    instance->host->close_window(instance->window);
+}
+
+/* Terminal9's stock pane palette — the private palette is used when the
+ * window was spawned from a `9private on` pane. */
+void set_vte_palette(ExampleInstance *instance)
+{
+    GdkRGBA fg, bg;
+    gdk_rgba_parse(&fg, "#f8e45c");
+    gdk_rgba_parse(&bg, "#15811c");
+    if (instance->private_mode) {
+        static const char *colors[] = {
+            "#000000", "#cc0000", "#ff69b4", "#c4a000",
+            "#3465a4", "#75507b", "#06989a", "#d3d7cf",
+            "#555753", "#ef2929", "#ff69b4", "#fce94f",
+            "#729fcf", "#ad7fa8", "#34e2e2", "#eeeeec"};
+        GdkRGBA palette[G_N_ELEMENTS(colors)];
+        for (gsize i = 0; i < G_N_ELEMENTS(colors); ++i)
+            gdk_rgba_parse(&palette[i], colors[i]);
+        vte_terminal_set_colors(VTE_TERMINAL(instance->vte), &fg, &bg,
+                                palette, G_N_ELEMENTS(palette));
+    } else {
+        vte_terminal_set_colors(VTE_TERMINAL(instance->vte), &fg, &bg,
+                                nullptr, 0);
+    }
+}
+
+/* Same contract a regular pane gets: when the broker is installed we run
+ * the network launcher and hand it a lease pipe on fd 3 — the broker
+ * releases the pane's lease when it dies. Falls back to a direct shell
+ * when the broker socket is absent. */
+void spawn_pane(ExampleInstance *instance)
+{
+    gchar **envv = g_get_environ();
+    {
+        char self_id[32];
+        g_snprintf(self_id, sizeof self_id, "%ld", (long)getpid());
+        envv = g_environ_setenv(envv, "TERM9_OWNER", self_id, TRUE);
+    }
+    /* Same defaults a regular pane carries: the handoff cgroup leaf so the
+     * gate join knows where we started, the history binary that drives the
+     * encrypted-history unlock prompt, and the resource root the bashrc
+     * probes. */
+    {
+        gchar *cg = nullptr;
+        if (g_file_get_contents("/proc/self/cgroup", &cg, nullptr, nullptr)
+                && cg) {
+            const gchar *leaf = strrchr(cg, '/');
+            leaf = leaf ? leaf + 1 : cg;
+            g_autofree gchar *clean = g_strchomp(g_strdup(leaf));
+            if (*clean)
+                envv = g_environ_setenv(envv, "TERMINAL9_PANE_HANDOFF",
+                                        clean, TRUE);
+            g_free(cg);
+        }
+    }
+    {
+        const gchar *hist_bin = g_environ_getenv(envv, "TERMINAL9_BIN");
+        g_autofree gchar *self = g_file_read_link("/proc/self/exe", nullptr);
+        g_autofree gchar *base =
+            self ? g_path_get_basename(self) : nullptr;
+        g_autofree gchar *local =
+            g_build_filename(g_get_home_dir(), ".local/bin/terminal9",
+                             nullptr);
+        if (!hist_bin || !*hist_bin) {
+            if (base && g_str_has_prefix(base, "terminal9"))
+                hist_bin = self;
+            else if (g_file_test("/usr/bin/terminal9",
+                                 G_FILE_TEST_IS_EXECUTABLE))
+                hist_bin = "/usr/bin/terminal9";
+            else if (g_file_test(local, G_FILE_TEST_IS_EXECUTABLE))
+                hist_bin = local;
+        }
+        if (hist_bin && *hist_bin) {
+            envv = g_environ_setenv(envv, "TERMINAL9_HISTORY_BIN",
+                                    hist_bin, TRUE);
+            envv = g_environ_setenv(envv, "TERMINAL9_BIN",
+                                    hist_bin, TRUE);
+        }
+    }
+    envv = g_environ_setenv(envv, "TERMINAL9_NATIVE_PLUGIN_SUPPORTED",
+                            "1", TRUE);
+    if (!g_environ_getenv(envv, "TERMINAL9_RESOURCE_ROOT") &&
+        g_file_test("/usr/share/terminal9/terminal9.bashrc",
+                    G_FILE_TEST_EXISTS))
+        envv = g_environ_setenv(envv, "TERMINAL9_RESOURCE_ROOT",
+                                "/usr/share/terminal9", TRUE);
+    if (instance->private_mode)
+        envv = g_environ_setenv(envv, "TERMINAL9_PANE_PRIVATE", "1", TRUE);
+
+    const gchar *rc = "/usr/share/terminal9/terminal9.bashrc";
+    gboolean have_rc = g_file_test(rc, G_FILE_TEST_EXISTS);
+    const gchar *shell = g_getenv("SHELL") ? g_getenv("SHELL") : "/bin/bash";
+    const gchar *launcher = g_getenv("TERMINAL9_LAUNCHER");
+    if (!launcher || !*launcher) {
+        if (g_file_test("/usr/libexec/terminal9-network/launch",
+                        G_FILE_TEST_IS_EXECUTABLE))
+            launcher = "/usr/libexec/terminal9-network/launch";
+        else if (g_file_test("/usr/lib/terminal9/launch",
+                             G_FILE_TEST_IS_EXECUTABLE))
+            launcher = "/usr/lib/terminal9/launch";
+    }
+    gboolean wrapped =
+        launcher &&
+        g_file_test(launcher, G_FILE_TEST_IS_REGULAR) &&
+        g_file_test("/run/terminal9-network/control", G_FILE_TEST_EXISTS);
+
+    gchar *argv_net[8];
+    gint ni = 0;
+    argv_net[ni++] = const_cast<gchar *>("/usr/bin/python3");
+    argv_net[ni++] = const_cast<gchar *>("-I");
+    argv_net[ni++] = const_cast<gchar *>(launcher);
+    argv_net[ni++] = const_cast<gchar *>(shell);
+    if (have_rc) {
+        argv_net[ni++] = const_cast<gchar *>("--rcfile");
+        argv_net[ni++] = const_cast<gchar *>(rc);
+    }
+    argv_net[ni++] = const_cast<gchar *>("-i");
+    argv_net[ni] = nullptr;
+
+    gchar *argv_sh[5];
+    gint si = 0;
+    argv_sh[si++] = const_cast<gchar *>(shell);
+    if (have_rc) {
+        argv_sh[si++] = const_cast<gchar *>("--rcfile");
+        argv_sh[si++] = const_cast<gchar *>(rc);
+    }
+    argv_sh[si++] = const_cast<gchar *>("-i");
+    argv_sh[si] = nullptr;
+
+    gchar **use_argv = argv_sh;
+    int fd3_src = -1;
+    int lease[2];
+    if (wrapped && pipe2(lease, O_CLOEXEC) == 0) {
+        int lease_child = fcntl(lease[0], F_DUPFD_CLOEXEC, 0);
+        if (lease_child >= 0) {
+            use_argv = argv_net;
+            fd3_src = lease_child;
+            int *keep = g_new(int, 2);
+            keep[0] = lease[0];
+            keep[1] = lease[1];
+            g_signal_connect(instance->vte, "destroy",
+                G_CALLBACK(+[](GtkWidget *, gpointer data) {
+                    int *lf = static_cast<int *>(data);
+                    close(lf[0]);
+                    close(lf[1]);
+                    g_free(lf);
+                }), keep);
+        } else {
+            close(lease[0]);
+            close(lease[1]);
+        }
+    }
+
+    if (fd3_src >= 0) {
+        int fds[1] = {fd3_src};
+        int map_fds[1] = {3};
+        vte_terminal_spawn_with_fds_async(
+            VTE_TERMINAL(instance->vte), VTE_PTY_DEFAULT, g_get_home_dir(),
+            use_argv, envv, fds, 1, map_fds, 1,
+            G_SPAWN_DEFAULT, nullptr, nullptr, nullptr, -1,
+            nullptr, nullptr, nullptr);
+    } else {
+        vte_terminal_spawn_async(
+            VTE_TERMINAL(instance->vte), VTE_PTY_DEFAULT, g_get_home_dir(),
+            use_argv, envv, G_SPAWN_DEFAULT, nullptr, nullptr, nullptr, -1,
+            nullptr, nullptr, nullptr);
+    }
+    g_strfreev(envv);
+}
+
+/* Typing `exit` in the pane closes the window — same contract as a
+ * regular pane. */
+void on_pane_child_exited(VteTerminal *, gint, gpointer data)
 {
     auto *instance = static_cast<ExampleInstance *>(data);
     instance->host->close_window(instance->window);
@@ -57,12 +246,99 @@ gboolean on_root_key(GtkWidget *, GdkEventKey *event, gpointer data)
     return FALSE;
 }
 
-GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
-                         const gchar *, gboolean, gpointer *instance_data,
-                         GError **)
+gboolean on_figlet_output(GIOChannel *channel, GIOCondition cond,
+                          gpointer data)
 {
-    auto *instance = new ExampleInstance {host, window, nullptr};
-    GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    auto *render = static_cast<FigletRender *>(data);
+    if (cond & G_IO_IN) {
+        gchar buf[4096];
+        gsize n = 0;
+        g_io_channel_read_chars(channel, buf, sizeof buf, &n, nullptr);
+        if (n)
+            g_string_append_len(render->out, buf, n);
+    }
+    if (cond & (G_IO_HUP | G_IO_ERR)) {
+        GtkTextBuffer *buffer = gtk_text_view_get_buffer(
+            GTK_TEXT_VIEW(render->instance->figlet_view));
+        gtk_text_buffer_set_text(buffer, render->out->str, -1);
+        g_string_free(render->out, TRUE);
+        g_io_channel_shutdown(channel, FALSE, nullptr);
+        g_io_channel_unref(channel);
+        delete render;
+        return G_SOURCE_REMOVE;
+    }
+    return G_SOURCE_CONTINUE;
+}
+
+/* Render the entry text as ASCII art via `pyfiglet` (falling back to
+ * `figlet`, then to the plain text) into the read-only text view. The
+ * child runs async so typing never blocks the UI. */
+void render_figlet(ExampleInstance *instance)
+{
+    const gchar *text = gtk_entry_get_text(GTK_ENTRY(instance->entry));
+    if (!text || !*text)
+        text = "Terminal9";
+    GtkTextBuffer *buffer =
+        gtk_text_view_get_buffer(GTK_TEXT_VIEW(instance->figlet_view));
+
+    const gchar *bin = nullptr;
+    for (const gchar *name : {"pyfiglet", "figlet"})
+        if ((bin = g_find_program_in_path(name)))
+            break;
+    if (!bin) {
+        gtk_text_buffer_set_text(buffer, text, -1);
+        return;
+    }
+
+    gchar *argv[] = {const_cast<gchar *>(bin), const_cast<gchar *>(text),
+                     nullptr};
+    gint out_fd = -1;
+    GError *error = nullptr;
+    auto *render = new FigletRender {instance, g_string_new(nullptr)};
+    if (!g_spawn_async_with_pipes(nullptr, argv, nullptr, GSpawnFlags(0),
+                                  nullptr, nullptr, nullptr, nullptr, &out_fd,
+                                  nullptr, &error)) {
+        gtk_text_buffer_set_text(buffer, text, -1);
+        g_string_free(render->out, TRUE);
+        delete render;
+        g_clear_error(&error);
+        return;
+    }
+    GIOChannel *channel = g_io_channel_unix_new(out_fd);
+    g_io_channel_set_encoding(channel, nullptr, nullptr);
+    g_io_channel_set_flags(channel, G_IO_FLAG_NONBLOCK, nullptr);
+    g_io_add_watch(channel, GIOCondition(G_IO_IN | G_IO_HUP | G_IO_ERR),
+                   on_figlet_output, render);
+}
+
+void on_entry_changed(GtkEditable *, gpointer data)
+{
+    render_figlet(static_cast<ExampleInstance *>(data));
+}
+
+GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
+                         const gchar *, gboolean private_mode,
+                         gpointer *instance_data, GError **)
+{
+    auto *instance = new ExampleInstance {host, window, nullptr, nullptr,
+                                          nullptr, private_mode};
+
+    /* The pane sits on top, always: a vertical paned owns the split so the
+     * divider can be dragged but never removed. */
+    GtkWidget *root = gtk_paned_new(GTK_ORIENTATION_VERTICAL);
+
+    instance->vte = vte_terminal_new();
+    set_vte_palette(instance);
+    gtk_paned_pack1(GTK_PANED(root), instance->vte, TRUE, FALSE);
+    g_signal_connect(instance->vte, "child-exited",
+                     G_CALLBACK(on_pane_child_exited), instance);
+
+    GtkWidget *body = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    gtk_widget_set_margin_start(body, 24);
+    gtk_widget_set_margin_end(body, 24);
+    gtk_widget_set_margin_top(body, 24);
+    gtk_widget_set_margin_bottom(body, 24);
+    gtk_paned_pack2(GTK_PANED(root), body, TRUE, TRUE);
     gtk_widget_set_margin_start(root, 24);
     gtk_widget_set_margin_end(root, 24);
     gtk_widget_set_margin_top(root, 24);
@@ -70,19 +346,30 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
 
     GtkWidget *title = gtk_label_new("Terminal9 native window plugin");
     gtk_widget_set_halign(title, GTK_ALIGN_START);
-    gtk_box_pack_start(GTK_BOX(root), title, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(body), title, FALSE, FALSE, 0);
 
     instance->entry = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(instance->entry),
                                    "This module owns the entire Terminal9 window");
-    gtk_box_pack_start(GTK_BOX(root), instance->entry, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(body), instance->entry, FALSE, FALSE, 0);
+
+    GtkWidget *scroll = gtk_scrolled_window_new(nullptr, nullptr);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    instance->figlet_view = gtk_text_view_new();
+    gtk_text_view_set_editable(GTK_TEXT_VIEW(instance->figlet_view), FALSE);
+    gtk_text_view_set_monospace(GTK_TEXT_VIEW(instance->figlet_view), TRUE);
+    gtk_container_add(GTK_CONTAINER(scroll), instance->figlet_view);
+    gtk_box_pack_start(GTK_BOX(body), scroll, TRUE, TRUE, 0);
+    g_signal_connect(instance->entry, "changed",
+                     G_CALLBACK(on_entry_changed), instance);
+    render_figlet(instance);
 
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *show = gtk_button_new_with_label("Show message");
     GtkWidget *close = gtk_button_new_with_label("Close Terminal9");
     gtk_box_pack_start(GTK_BOX(actions), show, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(actions), close, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(root), actions, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(body), actions, FALSE, FALSE, 0);
     g_signal_connect(show, "clicked", G_CALLBACK(show_message), instance);
     g_signal_connect(close, "clicked", G_CALLBACK(close_window), instance);
 
@@ -102,6 +389,11 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                                          instance);
     g_signal_connect(root, "key-press-event", G_CALLBACK(on_root_key),
                      instance);
+    /* Also connect on the VTE: its class handler consumes
+     * accelerator-looking keys before they can bubble to the root. */
+    g_signal_connect(instance->vte, "key-press-event",
+                     G_CALLBACK(on_root_key), instance);
+    spawn_pane(instance);
     *instance_data = instance;
     return root;
 }
