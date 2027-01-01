@@ -1,4 +1,4 @@
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner.svg?v=3)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
 
 ---
 name: Feature request
@@ -20,4 +20,4 @@ labels: enhancement
 </pre>
 </div>
 
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner.svg?v=3)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
