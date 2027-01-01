@@ -1,4 +1,4 @@
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
+![banner](.github/banner.svg)
 
 # Terminal9 Bash Plugins
 
@@ -34,4 +34,4 @@ as their pane. Do not install plugins from untrusted sources. The separate
 </pre>
 </div>
 
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
+![banner](.github/banner.svg)

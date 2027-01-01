@@ -1,4 +1,4 @@
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
+![banner](.github/banner.svg)
 
 # The Native Window ABI, explained through `native-example`
 
@@ -256,4 +256,4 @@ explains which ABI rule it demonstrates.
 </pre>
 </div>
 
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
+![banner](.github/banner.svg)
