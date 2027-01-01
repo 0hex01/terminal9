@@ -145,12 +145,32 @@ plugin() {
         return 1
     fi
 
+    # Install/upgrade convention: clear ALL old files of this plugin,
+    # then install fresh — a stray .so or sidecar left behind can shadow
+    # the new build (see native-example-test.so). Run the previously
+    # installed manifest first (upgrade scope keeps user data), then the
+    # source's manifest — it declares every path this plugin family uses,
+    # so it also sweeps files no manifest ever registered.
+    local source_manifest=$source_file.manifest
+    [[ -f $destination.manifest && ! -L $destination.manifest ]] &&
+        _terminal9_run_cleanup_manifest "$destination.manifest" upgrade
+    [[ -f $source_manifest && ! -L $source_manifest ]] &&
+        _terminal9_run_cleanup_manifest "$source_manifest" upgrade
+
     temporary=$(mktemp "$destination_dir/.terminal9-plugin.XXXXXX") || return 1
     if ! cp -- "$source_file" "$temporary" || ! chmod 600 -- "$temporary" ||
        ! mv -f -- "$temporary" "$destination"; then
         rm -f -- "$temporary"
         printf 'Terminal9: could not install plugin: %s\n' "$destination" >&2
         return 1
+    fi
+    # Ship the cleanup manifest beside the loader so delete/upgrade know
+    # this plugin's file set (packaged installs get it via files.list).
+    if [[ -f $source_manifest && ! -L $source_manifest ]]; then
+        cp -- "$source_manifest" "$destination.manifest" &&
+            chmod 600 -- "$destination.manifest" ||
+            printf 'Terminal9: could not install plugin manifest: %s\n' \
+                "$destination.manifest" >&2
     fi
     loaded=0
     for ((loaded_index = 0;
@@ -718,8 +738,18 @@ _terminal9_plugin_sync() {
         done < "$pkgdir/stale-loaders"
     done
 
-    # Install missing/differing payload files (upgrade cruft is removed by
-    # the maintainer script / stale pass; syncing is additive here).
+    # Install/upgrade convention: clear all old plugin files before
+    # laying down new ones. For each payload, run its manifests at
+    # upgrade scope (file/dir/glob only — data/homefile entries are user
+    # state and survive), so files the new version dropped or renamed
+    # can't linger and shadow the new payload. Then install the
+    # missing/differing entries.
+    for pkgdir in "$payload_root"/*/; do
+        for lf in "$pkgdir"*.manifest; do
+            [[ -f $lf && ! -L $lf ]] || continue
+            _terminal9_run_cleanup_manifest "$lf" upgrade
+        done
+    done
     for pkgdir in "$payload_root"/*/; do
         [[ -f $pkgdir/files.list ]] || continue
         while IFS='|' read -r src dest mode; do

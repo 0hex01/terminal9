@@ -1,0 +1,10 @@
+terminal9-plugin-cleanup-v1
+# Declares every path this plugin family uses, relative to the plugins
+# dir (or $HOME for homefile/data). `plugin` and the payload sync run it
+# at upgrade scope on every install — clearing old files before the new
+# copy lands — and `delete plugins` runs it at full scope. The glob is
+# what sweeps strays like native-example-test.so that no earlier
+# manifest registered.
+file native-example.so
+glob native-example*
+file example.9help

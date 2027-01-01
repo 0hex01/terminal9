@@ -147,12 +147,26 @@ installed plugin: the loader is copied to the user plugin dir, sourced
 into every pane, and the window's own panes get it through the regular
 scan — no special-casing anywhere.
 
+**Wipe-before-install convention.** Every install or upgrade clears all
+of the plugin's old files before the new copy lands: `plugin` runs the
+previously installed manifest at upgrade scope, then the source's
+sibling `<loader>.manifest` — which declares every path the plugin
+family uses, so it also sweeps strays no manifest registered (the bug
+class: `native-example-test.so` shadowing the shipped `.so`) — and
+copies that manifest beside the loader. The payload sync does the same
+for packaged installs: each payload's manifests run at upgrade scope
+before `files.list` entries are (re)installed. Upgrade scope keeps
+`data`/`homefile` entries — user state survives; everything else is
+replaced. Author the manifest to cover every file the plugin ever
+drops, including renamed historical names (`glob` entries).
+
 Two details the install path does not cover: `plugin` copies only the
-`.bash`, so a dormant-shipped fragment is surfaced by the loader itself
-through `TERMINAL9_9HELP_SECTIONS` (the marker-guarded append — skip it
-when a packaged sidecar already sits beside the loader or the binary's
-glob prints it twice). And the `.so` stays where the payload shipped
-it — the loader's launch command finds it there.
+`.bash` (+ `.manifest` sidecar), so a dormant-shipped fragment is
+surfaced by the loader itself through `TERMINAL9_9HELP_SECTIONS` (the
+marker-guarded append — skip it when a packaged sidecar already sits
+beside the loader or the binary's glob prints it twice). And the `.so`
+stays where the payload shipped it — the loader's launch command finds
+it there.
 
 - **Imported tool commands** — `fig`, `figfont`, `figfonts`, `figinfo`
   wrap pyfiglet thinly, probe with `command -v`, and degrade politely.

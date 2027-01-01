@@ -49,7 +49,7 @@ install: terminal9 plugins/native-example.so
 	# via apt or `plugin` — opt in with
 	# `plugin /usr/share/terminal9/example/example.bash`.
 	install -d "$(DESTDIR)$(PREFIX)/share/terminal9/example"
-	install -m644 plugins/example.bash plugins/example.9help "$(DESTDIR)$(PREFIX)/share/terminal9/example/"
+	install -m644 plugins/example.bash plugins/example.9help plugins/example.bash.manifest "$(DESTDIR)$(PREFIX)/share/terminal9/example/"
 	install -m755 plugins/native-example.so "$(DESTDIR)$(PREFIX)/share/terminal9/example/"
 	install -Dm644 plugins/terminal9-native-plugin.h "$(DESTDIR)$(PREFIX)/include/terminal9/terminal9-native-plugin.h"
 	install -Dm644 plugins/terminal9-window-controls.h "$(DESTDIR)$(PREFIX)/include/terminal9/terminal9-window-controls.h"

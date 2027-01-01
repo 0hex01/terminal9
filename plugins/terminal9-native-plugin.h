@@ -77,6 +77,14 @@ extern "C" {
  * TERMINAL9_NATIVE_PLUGIN_DIR=<dir> pointing at wherever the .so
  * lives — no gate needed at that point, installation was the
  * privileged step.
+ *
+ * Wipe-before-install: `plugin` and the payload sync clear ALL of a
+ * plugin's old files before the new copy lands — the previous manifest
+ * runs at upgrade scope, then the source's sibling <loader>.manifest
+ * (it declares every path the family uses, so it also sweeps strays no
+ * manifest ever registered — a stale .so shadowing the new build is
+ * the bug this prevents). Manifests should glob every filename the
+ * plugin has ever dropped; user data (data/homefile entries) survives.
  */
 
 /* ---- Keyboard shortcuts in plugin windows — REQUIRED ----

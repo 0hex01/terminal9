@@ -19,6 +19,13 @@
   then. 9py inside its windows (a window's pane counts as loaded);
   the loader's `9pyfiglet` spawns the window. Older packages' copies
   are dropped by the postinst.
+- Wipe-before-install convention: `plugin` and the pane-side payload
+  sync now clear ALL of a plugin's old files before installing — the
+  previous manifest and the new sibling `<loader>.manifest` run at
+  upgrade scope (user `data`/`homefile` survive), which also sweeps
+  strays no manifest registered (a stale `native-example-test.so` in
+  the user dir out-sorted and shadowed the shipped `.so`). `plugin`
+  installs the manifest sidecar too; the example payload ships one.
 - `9passwordx status` (also `-status`/`--status`) reports whether the
   credential window is armed, how much time is left, and whether the
   sudo ticket is still live or has lapsed to a prompt.

@@ -8,9 +8,12 @@
 # reference is no exception:
 #   apt install <plugin-package>                          (packaged plugins)
 #   plugin /usr/share/terminal9/example/example.bash      (this one)
-# `plugin` sudo-gates, copies this file into ~/.config/terminal9/plugins/
-# and sources it — from then on it's a normal installed plugin: every
-# pane gets fig/9pyfiglet, and example windows get 9py too.
+# `plugin` sudo-gates, clears this plugin's old files (the sibling
+# example.bash.manifest declares them — that is also what sweeps stray
+# native-example*.so builds), copies this file + manifest into
+# ~/.config/terminal9/plugins/ and sources it — from then on it's a
+# normal installed plugin: every pane gets fig/9pyfiglet, and example
+# windows get 9py too.
 #
 # LOADED, NOT JUST SOURCED (the other half of the convention): being
 # sourced only defines the commands — the plugin stays dormant until the

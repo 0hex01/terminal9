@@ -57,9 +57,14 @@ system copies are not removed. Definitions already loaded in the current pane
 remain until that pane closes; native modules unload when Terminal9 restarts.
 
 The plugin's installer must write its cleanup manifest next to the installed
-launcher; `plugin` copies only the `.bash` file, so the loader's own install
-step (or the plugin's apt package) must place any `.so` and the manifest
-beside it. For example, `my-plugin.bash.manifest`:
+launcher. `plugin` copies the `.bash` and, when the source ships a sibling
+`<loader>.manifest`, that manifest too — and before installing it runs both
+the previously installed manifest and the new one at upgrade scope, so every
+file the plugin ever dropped is cleared before the new copy lands (user
+`data`/`homefile` entries survive). A manifest should name every file the
+plugin uses, including renamed historical names via `glob` — that is what
+sweeps strays like `native-example-test.so` that no manifest registered.
+For example, `my-plugin.bash.manifest`:
 
 ```text
 terminal9-plugin-cleanup-v1
