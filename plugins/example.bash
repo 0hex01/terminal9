@@ -1,6 +1,14 @@
 # ============================================================================
 # example.bash — Terminal9 pane loader (the ABI's "text command" reference)
 #
+# DORMANT BY DESIGN (peer-plugin convention): this file installs to
+# /usr/share/terminal9/example/ — outside the scanned dirs below — so it
+# is NOT auto-sourced into panes. The pane's `example` command activates
+# it: sudo-gated (shared sudo ticket, like 9sandbox/9vm), sources this
+# file into that one pane, and surfaces example.9help through
+# TERMINAL9_9HELP_SECTIONS. Peer plugins that ship dormant should do the
+# same: dormant path + named activator + sudo -v gate.
+#
 # WHAT A LOADER IS
 #   A `.bash` file that terminal9's plugin framework SOURCES into every new
 #   pane's interactive bash (see /usr/share/terminal9/terminal9-plugins.bash).

@@ -47,6 +47,18 @@ extern "C" {
  * reach the host. plugins/native-example.cpp has the reference spawn.
  */
 
+/* ---- Loader activation convention ----
+ *
+ * A .bash loader under a scanned plugin dir is sourced into every pane.
+ * A peer plugin that ships dormant installs its loader outside those
+ * dirs and activates through a named pane command gated by `sudo -v`
+ * (the shared sudo ticket — sourcing executable code is privileged,
+ * same class as 9sandbox/9vm activation). `example()` in
+ * terminal9.bashrc + /usr/share/terminal9/example/ is the reference:
+ * the activator sources the loader and surfaces its .9help fragment
+ * through TERMINAL9_9HELP_SECTIONS.
+ */
+
 /* ---- Keyboard shortcuts in plugin windows — REQUIRED ----
  *
  * Terminal9 deliberately skips ALL of its own shortcuts on takeover

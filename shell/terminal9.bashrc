@@ -65,14 +65,17 @@ unset _c
 9ram()   { command terminal9 9ram "$@"; }
 9gui()   { command terminal9 9gui "$@"; }
 
-# example — activate the bundled reference plugin in THIS pane only. The
-# loader ships outside the scanned plugin dirs precisely so its commands
-# stay dormant until asked for; sourcing it here wires fig/figfont/
-# figfonts/figinfo (+ 9py inside its window) into this shell.
+# example — sudo-gated activation of the bundled reference plugin, in
+# THIS pane only. Convention for peer plugins that ship dormant loaders
+# (outside the scanned plugin dirs): a named pane command sources the
+# loader, and the gate runs sudo -v first — pulling executable code into
+# the shell is privileged like 9sandbox/9vm, so it rides the shared
+# sudo ticket (silent while 9passwordx or a recent sudo is live).
 example() {
     local d=/usr/share/terminal9/example
     [[ -r $d/example.bash ]] || {
         printf 'example: reference plugin not installed (%s).\n' "$d" >&2; return 1; }
+    /usr/bin/sudo -p 'Terminal9: activate the example plugin in this pane (sudo password): ' -v || return 1
     source "$d/example.bash" || return
     # Its fragment lives outside the scanned dirs too — surface it through
     # the section mechanism so 9help advertises what just loaded.
