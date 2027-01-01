@@ -114,11 +114,21 @@ void spawn_pane(ExampleInstance *instance)
     }
     envv = g_environ_setenv(envv, "TERMINAL9_NATIVE_PLUGIN_SUPPORTED",
                             "1", TRUE);
-    if (!g_environ_getenv(envv, "TERMINAL9_RESOURCE_ROOT") &&
+    const gchar *resource_root =
+        g_environ_getenv(envv, "TERMINAL9_RESOURCE_ROOT");
+    if (!resource_root &&
         g_file_test("/usr/share/terminal9/terminal9.bashrc",
-                    G_FILE_TEST_EXISTS))
+                    G_FILE_TEST_EXISTS)) {
+        resource_root = "/usr/share/terminal9";
         envv = g_environ_setenv(envv, "TERMINAL9_RESOURCE_ROOT",
-                                "/usr/share/terminal9", TRUE);
+                                resource_root, TRUE);
+    }
+    /* set -u scripts like 9help expand $TERMINAL9_SOURCE_ROOT unguarded —
+     * the host only sets it for build-tree launches, so give installed
+     * panes a harmless value (the resource root dir also carries plugins). */
+    if (!g_environ_getenv(envv, "TERMINAL9_SOURCE_ROOT"))
+        envv = g_environ_setenv(envv, "TERMINAL9_SOURCE_ROOT",
+                                resource_root ? resource_root : "", TRUE);
     if (instance->private_mode)
         envv = g_environ_setenv(envv, "TERMINAL9_PANE_PRIVATE", "1", TRUE);
 
@@ -138,6 +148,17 @@ void spawn_pane(ExampleInstance *instance)
         launcher &&
         g_file_test(launcher, G_FILE_TEST_IS_REGULAR) &&
         g_file_test("/run/terminal9-network/control", G_FILE_TEST_EXISTS);
+
+    /* A real pane also carries the resolved launchers so `terminal9 pane`
+     * and ram-session commands work. */
+    if (launcher)
+        envv = g_environ_setenv(envv, "TERMINAL9_LAUNCHER", launcher, TRUE);
+    if (!g_environ_getenv(envv, "TERMINAL9_RAM_LAUNCHER") &&
+        g_file_test("/usr/libexec/terminal9-network/ram-session",
+                    G_FILE_TEST_EXISTS))
+        envv = g_environ_setenv(envv, "TERMINAL9_RAM_LAUNCHER",
+                                "/usr/libexec/terminal9-network/ram-session",
+                                TRUE);
 
     gchar *argv_net[8];
     gint ni = 0;

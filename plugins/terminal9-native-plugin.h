@@ -32,6 +32,19 @@ extern "C" {
  * `terminal9-networkctl posture` reports enabled|disabled|private.
  * The embedded pane should honor the flag app-side too (no scrollback,
  * private label) — putty-terminal9.c has a reference implementation.
+ *
+ * The embedded pane is a full terminal9 terminal: every 9* command must
+ * work in it, so spawn it with the same env the host stamps on regular
+ * panes — TERM9_OWNER, TERMINAL9_PANE_HANDOFF, TERMINAL9_BIN,
+ * TERMINAL9_HISTORY_BIN, TERMINAL9_RESOURCE_ROOT (/usr/share/terminal9
+ * when installed), TERMINAL9_SOURCE_ROOT (the host leaves this unset for
+ * installed launches — export it anyway, even empty: set -u scripts like
+ * 9help expand it unguarded and die on an unbound variable),
+ * TERMINAL9_LAUNCHER / TERMINAL9_RAM_LAUNCHER (the resolved launcher
+ * paths) and TERMINAL9_NATIVE_PLUGIN_SUPPORTED. TERMINAL9_PANE_SOCKET is
+ * the exception: it belongs to the spawning pane and arrives through
+ * environment inheritance — that is how 9private, 9save and friends
+ * reach the host. plugins/native-example.cpp has the reference spawn.
  */
 
 /* ---- Keyboard shortcuts in plugin windows ----
