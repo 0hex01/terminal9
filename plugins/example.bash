@@ -76,7 +76,8 @@ PYEOF
     if [[ $# -eq 0 || ${1-} == help || ${1-} == --help || ${1-} == -h ]]; then
         _example_rpc help 2>/dev/null || cat <<'HELP'
  9ex commands (mirror the example window's widget actions):
-   message  render [text]  fonts  info [font]  mirror  flip  close
+   message  render [text]  fonts  info [font]  mirror  flip
+   copy     save [file]    close
 HELP
         return
     fi

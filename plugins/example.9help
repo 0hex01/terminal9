@@ -19,4 +19,5 @@
 
    9ex <action>          inside an example window's pane: drive the widget
                          message  render [text]  fonts  info [font]
-                         mirror  flip  close        (9ex help lists them)
+                         mirror  flip  copy  save [file]  close
+                                             (9ex help lists them)

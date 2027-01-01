@@ -621,6 +621,50 @@ void on_fig_flip(GtkToggleButton *b, gpointer data)      // fig -F toggle
     render_figlet(instance);
 }
 
+/* The view's current text — shared by Copy and Save. */
+gchar *figlet_text(ExampleInstance *instance)
+{
+    GtkTextBuffer *buf =
+        gtk_text_view_get_buffer(GTK_TEXT_VIEW(instance->figlet_view));
+    GtkTextIter a, b;
+    gtk_text_buffer_get_bounds(buf, &a, &b);
+    return gtk_text_buffer_get_text(buf, &a, &b, FALSE);
+}
+
+void on_fig_copy(GtkButton *, gpointer data)             // copy art
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    g_autofree gchar *text = figlet_text(instance);
+    GtkClipboard *cb = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
+    gtk_clipboard_set_text(cb, text, -1);
+    gtk_clipboard_store(cb);
+}
+
+gboolean save_to_file(ExampleInstance *instance, const gchar *path)
+{
+    g_autofree gchar *text = figlet_text(instance);
+    return g_file_set_contents(path, text, -1, nullptr);
+}
+
+void on_fig_save(GtkButton *, gpointer data)             // save art -> .txt
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    GtkWidget *dlg = gtk_file_chooser_dialog_new(
+        "Save figlet text", GTK_WINDOW(instance->window),
+        GTK_FILE_CHOOSER_ACTION_SAVE,
+        "_Cancel", GTK_RESPONSE_CANCEL,
+        "_Save", GTK_RESPONSE_ACCEPT, nullptr);
+    gtk_file_chooser_set_do_overwrite_confirmation(
+        GTK_FILE_CHOOSER(dlg), TRUE);
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dlg), "figlet.txt");
+    if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_ACCEPT) {
+        g_autofree gchar *path =
+            gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dlg));
+        save_to_file(instance, path);
+    }
+    gtk_widget_destroy(dlg);
+}
+
 void on_fig_render(GtkButton *, gpointer data)           // fig [font] <text>
 {
     render_figlet(static_cast<ExampleInstance *>(data));
@@ -648,7 +692,7 @@ std::string dispatch(ExampleInstance *instance, const std::string &cmd)
         cmd.size() > word.size() ? cmd.substr(word.size() + 1) : "";
     if (word == "help")
         return "9ex commands: message|render|fonts|info [font]|"
-               "mirror|flip|close";
+               "mirror|flip|copy|save [file]|close";
     if (word == "message") {
         show_message(nullptr, instance);
         return "shown";
@@ -680,6 +724,16 @@ std::string dispatch(ExampleInstance *instance, const std::string &cmd)
         instance->mirror_mode = rest != "off";
         render_figlet(instance);
         return instance->mirror_mode ? "mirror on" : "mirror off";
+    }
+    if (word == "copy") { on_fig_copy(nullptr, instance); return "copied"; }
+    if (word == "save") {
+        if (rest.empty()) {                 // no path -> GUI chooser
+            on_fig_save(nullptr, instance);
+            return "chooser opened";
+        }
+        return save_to_file(instance, rest.c_str())
+                   ? "saved to " + rest
+                   : "save failed: " + rest;
     }
     if (word == "flip") {
         instance->flip_mode = rest != "off";
@@ -792,6 +846,8 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
      * the view font size (figlet fonts themselves are fixed-size). */
     GtkWidget *figactions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *render = gtk_button_new_with_label("Render");
+    GtkWidget *copyb  = gtk_button_new_with_label("Copy");
+    GtkWidget *saveb  = gtk_button_new_with_label("Save");
     GtkWidget *mirror = gtk_toggle_button_new_with_label("Mirror");
     GtkWidget *flip   = gtk_toggle_button_new_with_label("Flip");
     instance->font_entry = gtk_combo_box_text_new_with_entry();
@@ -813,12 +869,16 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
             GTK_COMBO_BOX_TEXT(instance->size_entry), pt);
     gtk_box_pack_start(GTK_BOX(figactions), instance->size_entry,
                        FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(figactions), copyb, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(figactions), saveb, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(figactions), mirror, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(figactions), flip, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(body), figactions, FALSE, FALSE, 0);
     g_signal_connect(render, "clicked", G_CALLBACK(on_fig_render), instance);
     g_signal_connect(instance->size_entry, "changed",
                      G_CALLBACK(on_size_changed), instance);
+    g_signal_connect(copyb, "clicked", G_CALLBACK(on_fig_copy), instance);
+    g_signal_connect(saveb, "clicked", G_CALLBACK(on_fig_save), instance);
     g_signal_connect(mirror, "toggled", G_CALLBACK(on_fig_mirror), instance);
     g_signal_connect(flip, "toggled", G_CALLBACK(on_fig_flip), instance);
     render_figlet(instance);
