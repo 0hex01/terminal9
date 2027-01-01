@@ -1,3 +1,26 @@
+/* native-example — reference module for the Terminal9 native plugin ABI v1
+ * (terminal9-native-plugin.h). The file is sectioned after the ABI doc
+ * (abi.html): each banner names the ABI contract that part implements.
+ *
+ *   1  STATE          instance_data — survives until teardown
+ *   2  HOST API       host-> callbacks: message, close, menus, accel,
+ *                     context-menu populator
+ *   3  TERMINAL       the required embedded pane: palette, env contract,
+ *                     broker lease on fd 3, child-exited
+ *   4  CONTEXT MENU   populate_context_menu (host field since 2.8.15)
+ *   5  KEYBOARD       host skips shortcuts on takeover windows — the
+ *                     plugin implements its own (root + VTE handlers)
+ *   6  APP WIDGET     your content: pyfiglet output streamed into a view
+ *   7  CREATE         create_window_widget — build and return the widget
+ *   8  DESTROY        destroy_window_widget — free plugin state
+ *   9  DESCRIPTOR     Terminal9NativePluginV1 + the exported entry point
+ *
+ * The matching loader side (pane commands + the .9help fragment that
+ * appends a 9help section) lives in example.bash / example.9help.
+ *
+ * Build: make native-example-plugin
+ * Run:   TERMINAL9_WINDOW_PLUGIN=example.native  *        TERMINAL9_NATIVE_PLUGIN_DIR=plugins terminal9
+ */
 #include "terminal9-native-plugin.h"
 #include <vte/vte.h>
 #include <fcntl.h>
@@ -6,6 +29,10 @@
 
 namespace {
 
+// ------------------------------------------------------------------ 1 ---
+// STATE — the struct returned through *instance_data; Terminal9 passes it
+// back to destroy_window_widget. Keep everything the widget needs here.
+// ------------------------------------------------------------------------
 struct ExampleInstance {
     const Terminal9NativeHostV1 *host;
     GtkWidget *window;
@@ -22,6 +49,12 @@ struct FigletRender {
     GString *out;
 };
 
+// ------------------------------------------------------------------ 2 ---
+// HOST API — every service Terminal9 offers a module (see
+// Terminal9NativeHostV1): show_message, close_window, add_menu,
+// add_accelerator, get_plugin_data_dir, set_context_menu_populator,
+// display_backend. These callbacks wrap the ones this module uses.
+// ------------------------------------------------------------------------
 void show_message(GtkWidget *, gpointer data)
 {
     auto *instance = static_cast<ExampleInstance *>(data);
@@ -35,6 +68,13 @@ void close_window(GtkButton *, gpointer data)
     auto *instance = static_cast<ExampleInstance *>(data);
     instance->host->close_window(instance->window);
 }
+
+// ------------------------------------------------------------------ 3 ---
+// TERMINAL SECTION (required) — every takeover window embeds a real
+// terminal9 pane on top: it registers with the network broker, hosts
+// approvals, and gives the pane the env contract host panes get so all
+// 9* commands work (see the PANE ENV article in abi.html).
+// ------------------------------------------------------------------------
 
 /* Terminal9's stock pane palette — the private palette is used when the
  * window was spawned from a `9private on` pane. */
@@ -233,6 +273,11 @@ void on_pane_child_exited(VteTerminal *, gint, gpointer data)
     instance->host->close_window(instance->window);
 }
 
+// ------------------------------------------------------------------ 4 ---
+// CONTEXT MENU — set_context_menu_populator (host field since 2.8.15):
+// fill the right-click menu on the takeover window. Always check
+// struct_size before registering — older hosts lack the field.
+// ------------------------------------------------------------------------
 gboolean populate_context_menu(GtkWidget *, GtkWidget *menu, gdouble,
                                gdouble, gpointer data)
 {
@@ -248,6 +293,11 @@ gboolean populate_context_menu(GtkWidget *, GtkWidget *menu, gdouble,
     gtk_widget_show_all(menu);
     return TRUE;
 }
+
+// ------------------------------------------------------------------ 5 ---
+// KEYBOARD — the host skips every shortcut on plugin windows, so the
+// module implements the bindings it wants.
+// ------------------------------------------------------------------------
 
 /* Terminal9 skips its own shortcuts on takeover windows, so a module
  * implements the bindings it wants. Connect "key-press-event" on the
@@ -268,6 +318,12 @@ gboolean on_root_key(GtkWidget *, GdkEventKey *event, gpointer data)
     return FALSE;
 }
 
+// ------------------------------------------------------------------ 6 ---
+// APP WIDGET — the module's own content: pyfiglet renders entry text into
+// a read-only monospace view. The five buttons are the same operations
+// the loader exports as pane commands (`fig`, `figfont`, `figfonts`,
+// `figinfo`) — widget and command are two front-ends for one action.
+// ------------------------------------------------------------------------
 gboolean on_figlet_output(GIOChannel *channel, GIOCondition cond,
                           gpointer data)
 {
@@ -408,6 +464,11 @@ void on_entry_changed(GtkEditable *, gpointer data)
     render_figlet(static_cast<ExampleInstance *>(data));
 }
 
+// ------------------------------------------------------------------ 7 ---
+// CREATE — create_window_widget: build the content widget for the host
+// window. Return it and stash state in *instance_data; NULL + GError
+// declines the takeover.
+// ------------------------------------------------------------------------
 GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                          const gchar *, gboolean private_mode,
                          gpointer *instance_data, GError **)
@@ -515,11 +576,20 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     return root;
 }
 
+// ------------------------------------------------------------------ 8 ---
+// DESTROY — destroy_window_widget: the host tore down the widget; free
+// everything stashed in *instance_data.
+// ------------------------------------------------------------------------
 void destroy_window(GtkWidget *, gpointer data)
 {
     delete static_cast<ExampleInstance *>(data);
 }
 
+// ------------------------------------------------------------------ 9 ---
+// DESCRIPTOR + ENTRY — the static plugin descriptor the host reads, and
+// the exported C entry point that hands it back after ABI checks. Keep
+// the id unique and path-safe ([A-Za-z0-9._-]).
+// ------------------------------------------------------------------------
 const Terminal9NativePluginV1 plugin {
     TERMINAL9_NATIVE_PLUGIN_ABI_VERSION,
     sizeof(Terminal9NativePluginV1),
