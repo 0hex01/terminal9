@@ -705,8 +705,8 @@ std::string dispatch(ExampleInstance *instance, const std::string &cmd)
     const std::string rest =
         cmd.size() > word.size() ? cmd.substr(word.size() + 1) : "";
     if (word == "help")
-        return "9ex commands: message|render|fonts|info [font]|"
-               "mirror|flip|copy|save [file]|close";
+        return "9ex commands: message|render [text]|font <name>|fonts|"
+               "info [font]|mirror|flip|copy|save [file]|close";
     if (word == "message") {
         show_message(nullptr, instance);
         return "shown";
@@ -727,6 +727,14 @@ std::string dispatch(ExampleInstance *instance, const std::string &cmd)
         return "rendered";
     }
     if (word == "fonts") { on_fig_fonts(nullptr, instance); return "listed"; }
+    if (word == "font") {
+        /* Setting the entry fires "changed" -> renders the current text
+         * in the new font, exactly like picking it in the combo. */
+        if (!rest.empty())
+            gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(
+                    GTK_BIN(instance->font_entry))), rest.c_str());
+        return "font " + (rest.empty() ? "unset" : rest);
+    }
     if (word == "info") {
         if (!rest.empty())
             gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(

@@ -11,6 +11,8 @@
      fig -L <file>             load + install a .flf font definition
    figfont <font> <text>  render with a named font (= fig -f <font>)
    figfonts               list installed fonts    figinfo <font>  font info
+                         (inside an example window these also fill the
+                          widget's text/font fields — see the 9EX section)
 
    fonts: standard banner big block lean mini script shadow slant small
           smscript smshadow smslant term 3-d 5lineoblique chunky cyberlarge
