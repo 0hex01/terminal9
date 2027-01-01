@@ -172,8 +172,6 @@ Exiting the shell on either console powers the VM off. A GUI VM keeps its
 display preference when saved or paused: `9vmpause` closes the display
 window along with QEMU, and `9vmopen` reopens it.
 
-```text
   +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
-```
