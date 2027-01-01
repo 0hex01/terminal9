@@ -20,9 +20,7 @@ approval, AES-256-GCM encrypted command history, disposable sandboxed and
 RAM-only environments, QEMU/KVM virtual machines, and a versioned native
 plugin ABI.
 
-[![CI](https://github.com/0hex01/terminal9-3.9.35/actions/workflows/ci.yml/badge.svg)](https://github.com/0hex01/terminal9-3.9.35/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/0hex01/terminal9-3.9.35)](https://github.com/0hex01/terminal9-3.9.35/releases)
 [![0hex01-apt-repo](https://img.shields.io/badge/0hex01--apt--repo-red)](https://github.com/0hex01/0hex01-apt-repo)
 
 ## Screenshots
