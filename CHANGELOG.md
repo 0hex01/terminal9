@@ -6,6 +6,10 @@
   `9history` and `9signed-*` moved to /usr/libexec/terminal9/ — all
   reached through bash functions the pane rcfile defines, so nothing
   `9*` resolves from a bare shell.
+- The bundled `example` reference plugin is no longer active by default:
+  it installs to /usr/share/terminal9/example/ (outside the scanned
+  plugin dirs) and the new `example` pane command activates it in that
+  pane only. Older packages' copies are dropped by the postinst.
 - `9passwordx status` (also `-status`/`--status`) reports whether the
   credential window is armed, how much time is left, and whether the
   sudo ticket is still live or has lapsed to a prompt.

@@ -65,6 +65,27 @@ unset _c
 9ram()   { command terminal9 9ram "$@"; }
 9gui()   { command terminal9 9gui "$@"; }
 
+# example — activate the bundled reference plugin in THIS pane only. The
+# loader ships outside the scanned plugin dirs precisely so its commands
+# stay dormant until asked for; sourcing it here wires fig/figfont/
+# figfonts/figinfo (+ 9py inside its window) into this shell.
+example() {
+    local d=/usr/share/terminal9/example
+    [[ -r $d/example.bash ]] || {
+        printf 'example: reference plugin not installed (%s).\n' "$d" >&2; return 1; }
+    source "$d/example.bash" || return
+    # Its fragment lives outside the scanned dirs too — surface it through
+    # the section mechanism so 9help advertises what just loaded.
+    if [[ -r $d/example.9help ]]; then
+        _example_fragment() { cat "$d/example.9help"; }
+        case " ${TERMINAL9_9HELP_SECTIONS[*]-} " in
+            *" _example_fragment "*) ;;
+            *) TERMINAL9_9HELP_SECTIONS+=(_example_fragment) ;;
+        esac
+    fi
+    printf 'Terminal9: example plugin active in this pane (fig, figfont, figfonts, figinfo).\n'
+}
+
 9signed-on()     { command "$_terminal9_libexec/9signed-on" "$@"; }
 9signed-off()    { command "$_terminal9_libexec/9signed-off" "$@"; }
 9signed-status() { command "$_terminal9_libexec/9signed-status" "$@"; }
