@@ -164,8 +164,7 @@ Terminal9 no longer bundles the old WebKit ClientWeb launcher.
 ```text
 © Michael McClure
 
- _   _   _   _   _   _   _     _   _   _   _   _   _   _  
- / \ / \ / \ / \ / \ / \ / \   / \ / \ / \ / \ / \ / \ / \ 
-( M | I | C | H | A | E | L ) ( M | c | C | L | U | R | E )
- \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/   \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ 
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 ```
