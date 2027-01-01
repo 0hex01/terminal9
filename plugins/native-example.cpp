@@ -44,10 +44,13 @@ struct ExampleInstance {
     gboolean private_mode;
 };
 
-/* Accumulates one pyfiglet render's stdout until the child closes the pipe. */
+/* Accumulates one pyfiglet render's stdout until the child closes the pipe.
+ * finish() overrides what happens to the collected output (default: show
+ * it in the text view). */
 struct FigletRender {
     ExampleInstance *instance;
     GString *out;
+    void (*finish)(struct FigletRender *);
 };
 
 // ------------------------------------------------------------------ 2 ---
@@ -374,9 +377,13 @@ gboolean on_figlet_output(GIOChannel *channel, GIOCondition cond,
             g_string_append_len(render->out, buf, n);
     }
     if (cond & (G_IO_HUP | G_IO_ERR)) {
-        GtkTextBuffer *buffer = gtk_text_view_get_buffer(
-            GTK_TEXT_VIEW(render->instance->figlet_view));
-        gtk_text_buffer_set_text(buffer, render->out->str, -1);
+        if (render->finish) {
+            render->finish(render);
+        } else {
+            GtkTextBuffer *buffer = gtk_text_view_get_buffer(
+                GTK_TEXT_VIEW(render->instance->figlet_view));
+            gtk_text_buffer_set_text(buffer, render->out->str, -1);
+        }
         g_string_free(render->out, TRUE);
         g_io_channel_shutdown(channel, FALSE, nullptr);
         g_io_channel_unref(channel);
@@ -398,7 +405,8 @@ const gchar *figlet_binary(void)
 /* Run `pyfiglet <args>` async and stream its stdout into the text view —
  * this is the same path the pane commands (`fig`, `figfonts`, ...) use. */
 void run_figlet(ExampleInstance *instance, const gchar **args,
-                const gchar *fallback_text)
+                const gchar *fallback_text,
+                void (*finish)(FigletRender *) = nullptr)
 {
     GtkTextBuffer *buffer =
         gtk_text_view_get_buffer(GTK_TEXT_VIEW(instance->figlet_view));
@@ -417,7 +425,8 @@ void run_figlet(ExampleInstance *instance, const gchar **args,
 
     gint out_fd = -1;
     GError *error = nullptr;
-    auto *render = new FigletRender {instance, g_string_new(nullptr)};
+    auto *render = new FigletRender {instance, g_string_new(nullptr),
+                                     finish};
     if (!g_spawn_async_with_pipes(nullptr, argv, nullptr, GSpawnFlags(0),
                                   nullptr, nullptr, nullptr, nullptr, &out_fd,
                                   nullptr, &error)) {
@@ -434,6 +443,41 @@ void run_figlet(ExampleInstance *instance, const gchar **args,
                    on_figlet_output, render);
 }
 
+/* The font field is a combo fed by `pyfiglet -l` — pick from the list or
+ * type a name; the entry child yields either. */
+const gchar *font_name(ExampleInstance *instance)
+{
+    return gtk_entry_get_text(GTK_ENTRY(
+        gtk_bin_get_child(GTK_BIN(instance->font_entry))));
+}
+
+void on_entry_changed(GtkEditable *, gpointer);
+
+void finish_font_list(FigletRender *render)
+{
+    auto *instance = render->instance;
+    /* Populating fires "changed" per row — block it so the bulk append
+     * doesn't queue a render per font. */
+    g_signal_handlers_block_by_func(instance->font_entry,
+        reinterpret_cast<gpointer>(on_entry_changed), instance);
+    gchar **lines = g_strsplit(render->out->str, "\n", -1);
+    for (gchar **lp = lines; *lp; ++lp) {
+        const gchar *name = g_strstrip(*lp);
+        if (*name)
+            gtk_combo_box_text_append_text(
+                GTK_COMBO_BOX_TEXT(instance->font_entry), name);
+    }
+    g_strfreev(lines);
+    g_signal_handlers_unblock_by_func(instance->font_entry,
+        reinterpret_cast<gpointer>(on_entry_changed), instance);
+}
+
+void load_fonts(ExampleInstance *instance)
+{
+    const gchar *args[] = {"-l", nullptr};
+    run_figlet(instance, args, "", finish_font_list);
+}
+
 const gchar *entry_text_or_default(ExampleInstance *instance)
 {
     const gchar *text = gtk_entry_get_text(GTK_ENTRY(instance->entry));
@@ -444,8 +488,7 @@ const gchar *entry_text_or_default(ExampleInstance *instance)
  * pyfiglet flags these buttons pass. */
 void render_figlet(ExampleInstance *instance)
 {
-    const gchar *font =
-        gtk_entry_get_text(GTK_ENTRY(instance->font_entry));
+    const gchar *font = font_name(instance);
     const gchar *args[4];
     gint n = 0;
     if (font && *font) {
@@ -466,8 +509,7 @@ void on_fig_fonts(GtkButton *, gpointer data)            // figfonts
 void on_fig_info(GtkButton *, gpointer data)             // figinfo <font>
 {
     auto *instance = static_cast<ExampleInstance *>(data);
-    const gchar *font =
-        gtk_entry_get_text(GTK_ENTRY(instance->font_entry));
+    const gchar *font = font_name(instance);
     if (!font || !*font) {
         gtk_text_buffer_set_text(
             gtk_text_view_get_buffer(GTK_TEXT_VIEW(instance->figlet_view)),
@@ -562,9 +604,12 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     GtkWidget *info   = gtk_button_new_with_label("Font info");
     GtkWidget *mirror = gtk_button_new_with_label("Mirror");
     GtkWidget *flip   = gtk_button_new_with_label("Flip");
-    instance->font_entry = gtk_entry_new();
-    gtk_entry_set_placeholder_text(GTK_ENTRY(instance->font_entry), "font");
-    gtk_widget_set_size_request(instance->font_entry, 110, -1);
+    instance->font_entry = gtk_combo_box_text_new_with_entry();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(gtk_bin_get_child(
+        GTK_BIN(instance->font_entry))), "font");
+    gtk_widget_set_size_request(instance->font_entry, 150, -1);
+    g_signal_connect(instance->font_entry, "changed",
+                     G_CALLBACK(on_entry_changed), instance);
     gtk_box_pack_start(GTK_BOX(figactions), render, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(figactions), instance->font_entry,
                        FALSE, FALSE, 0);
@@ -579,6 +624,7 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     g_signal_connect(mirror, "clicked", G_CALLBACK(on_fig_mirror), instance);
     g_signal_connect(flip, "clicked", G_CALLBACK(on_fig_flip), instance);
     render_figlet(instance);
+    load_fonts(instance);
 
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *show = gtk_button_new_with_label("Show message");
