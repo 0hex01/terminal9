@@ -42,7 +42,11 @@ install: terminal9
 	install -Dm644 shell/terminal9_icon.png "$(DESTDIR)$(PREFIX)/share/icons/hicolor/512x512/apps/terminal9.png"
 	install -d "$(DESTDIR)$(PREFIX)/share/terminal9/plugins"
 	rm -f "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/clientweb-terminal9.bash"
-	install -m644 plugins/example.bash plugins/example.9help plugins/README.md ABI.md "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/"
+	install -m644 plugins/README.md ABI.md "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/"
+	# Reference plugin ships non-active: the loader glob-sources every *.bash
+	# in plugins/, so example.bash/example.9help live next door where a user
+	# can opt in with `plugin /usr/share/terminal9/example/example.bash`.
+	install -Dm644 plugins/example.bash plugins/example.9help "$(DESTDIR)$(PREFIX)/share/terminal9/example/"
 	install -Dm644 plugins/terminal9-native-plugin.h "$(DESTDIR)$(PREFIX)/include/terminal9/terminal9-native-plugin.h"
 	install -Dm644 plugins/terminal9-window-controls.h "$(DESTDIR)$(PREFIX)/include/terminal9/terminal9-window-controls.h"
 	install -Dm755 network/history-helper "$(DESTDIR)/usr/libexec/terminal9-network/history-helper"

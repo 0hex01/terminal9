@@ -28,6 +28,10 @@ case "$1" in
         rm -f /etc/sudoers.d/terminal9-tickets
     fi
     rm -f /usr/share/terminal9/plugins/clientweb-terminal9.bash
+    # 3.9.39 moves the reference example out of the scanned plugins dir —
+    # drop copies shipped by older packages so it stops loading in every pane.
+    rm -f /usr/share/terminal9/plugins/example.bash \
+          /usr/share/terminal9/plugins/example.9help
     /usr/sbin/setcap cap_sys_admin,cap_setpcap=ep /usr/libexec/terminal9-network/enter 2>/dev/null || \
       echo "terminal9: warning: could not set capabilities on enter; isolated panes will not work" >&2
     systemctl daemon-reload 2>/dev/null || true
