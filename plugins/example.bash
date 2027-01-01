@@ -24,7 +24,7 @@
 #                         commands, and — inside an example window —
 #                         mirroring them into the widget (the text to
 #                         render lands in the widget's input field).
-#   3. 9ex              — widget commands: every widget action is also a
+#   3. 9py              — widget commands: every widget action is also a
 #                         pane command over the window's control socket.
 #   4. _example_help_section + the 9help() wrapper — appending a section
 #                         to the pane's built-in `9help`, only inside
@@ -77,8 +77,8 @@ fig() {
     # Thin pass-through: every pyfiglet flag works unchanged, output goes to
     # the pane. Inside an example window it ALSO drives the widget:
     #   * the non-flag arguments (the text to render) are sent as
-    #     `9ex render <text>` — they appear in the entry field, and
-    #   * `-f <font>` is sent as `9ex font <font>` — it lands in the font
+    #     `9py render <text>` — they appear in the entry field, and
+    #   * `-f <font>` is sent as `9py font <font>` — it lands in the font
     #     combo exactly as if picked from the dropdown.
     # Flags the widget can't express (-w, -c, -j ...) only affect the pane
     # output; the widget keeps its own width/mirror state.
@@ -129,7 +129,7 @@ figfonts() {
     # usage: figfonts   — list installed figlet fonts
     #
     # Prints the list to the pane; inside an example window it also fills
-    # the widget's view via `9ex fonts` (the same thing the removed Fonts
+    # the widget's view via `9py fonts` (the same thing the removed Fonts
     # button used to do).
     local bin; bin=$(_terminal9_figlet_bin) || {
         echo "figfonts: pyfiglet (or figlet) is not installed" >&2; return 1; }
@@ -141,7 +141,7 @@ figinfo() {
     # usage: figinfo <font>   — show a font's metadata
     #
     # Prints metadata to the pane AND puts it in the widget view via
-    # `9ex info <font>` — that action also drops the name into the font
+    # `9py info <font>` — that action also drops the name into the font
     # field, so a follow-up Render uses it.
     local font=${1-}
     [[ -n $font ]] || { echo "usage: figinfo <font>" >&2; return 2; }
@@ -156,9 +156,9 @@ figinfo() {
 #   ABI contract: EVERY widget action must be reachable as a pane command.
 #   The native side (native-example.cpp, section 6.5) listens on a
 #   per-window unix socket and stamps its path into the pane environment as
-#   EXAMPLE_SOCKET. `9ex` forwards one command per connection into the same
-#   dispatch() the buttons and menus call, so `9ex render hello`,
-#   `9ex save out.txt`, `9ex close`, ... are first-class triggers of widget
+#   EXAMPLE_SOCKET. `9py` forwards one command per connection into the same
+#   dispatch() the buttons and menus call, so `9py render hello`,
+#   `9py save out.txt`, `9py close`, ... are first-class triggers of widget
 #   behaviour — not a separate implementation.
 #
 #   One command per connection keeps the socket protocol trivially simple;
@@ -172,7 +172,7 @@ figinfo() {
 # own pane output either way).
 _example_rpc() {
     [[ -n ${EXAMPLE_SOCKET:-} ]] || {
-        printf '9ex: not inside an example window (EXAMPLE_SOCKET unset).\n' >&2
+        printf '9py: not inside an example window (EXAMPLE_SOCKET unset).\n' >&2
         return 1
     }
     python3 - "$EXAMPLE_SOCKET" "$*" <<'PYEOF'
@@ -187,15 +187,15 @@ print(reply)
 PYEOF
 }
 
-9ex() {
-    # usage: 9ex <action> [args] — drive the example window's widget
+9py() {
+    # usage: 9py <action> [args] — drive the example window's widget
     #
-    # `9ex`/`9ex help`/`9ex -h` asks the widget for its own action list
+    # `9py`/`9py help`/`9py -h` asks the widget for its own action list
     # (single source of truth in dispatch()); only if the socket is
     # unreachable do we print a static copy.
     if [[ $# -eq 0 || ${1-} == help || ${1-} == --help || ${1-} == -h ]]; then
         _example_rpc help 2>/dev/null || cat <<'HELP'
- 9ex commands (mirror the example window's widget actions):
+ 9py commands (mirror the example window's widget actions):
    message  render [text]  font <name>  fonts  info [font]  mirror  flip
    copy     save [file]    close
 HELP
@@ -214,7 +214,7 @@ HELP
 #      fig/figfont/figfonts/figinfo — commands valid in ANY pane, so they
 #      belong in the always-on fragment.
 #
-#   B) SECTION (window-only, this file): `9ex` only exists inside an
+#   B) SECTION (window-only, this file): `9py` only exists inside an
 #      example window, so advertising it in ordinary panes would be a lie.
 #      Pattern (same one 9notepad uses for `9pad`):
 #
@@ -228,15 +228,15 @@ HELP
 
 _example_help_section() {
     cat <<'HELP'
- 9EX — every widget action in this window is a 9ex command in this pane
-   9ex render [text]                       set the entry text + render
-   9ex font <name>                         put a font in the font field
-   9ex fonts                               list installed figlet fonts
-   9ex info [font]                         font metadata (uses font field)
-   9ex mirror [on|off]   9ex flip [on|off] transform toggles
-   9ex copy                                art -> clipboard
-   9ex save [file]                         art -> .txt (chooser if no file)
-   9ex message   9ex close                 host message / close window
+ 9PY — every widget action in this window is a 9py command in this pane
+   9py render [text]                       set the entry text + render
+   9py font <name>                         put a font in the font field
+   9py fonts                               list installed figlet fonts
+   9py info [font]                         font metadata (uses font field)
+   9py mirror [on|off]   9py flip [on|off] transform toggles
+   9py copy                                art -> clipboard
+   9py save [file]                         art -> .txt (chooser if no file)
+   9py message   9py close                 host message / close window
    (fig/figfont/figfonts/figinfo also drive the widget in this pane)
 HELP
 }

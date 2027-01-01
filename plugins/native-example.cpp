@@ -1,26 +1,26 @@
-/* native-example — reference module for the Terminal9 native plugin ABI v1
- * (terminal9-native-plugin.h). The file is sectioned after the ABI doc
- * (abi.html): each banner names the ABI contract that part implements.
- *
- *   1  STATE          instance_data — survives until teardown
- *   2  HOST API       host-> callbacks: message, close, menus, accel,
- *                     context-menu populator
- *   3  TERMINAL       the required embedded pane: palette, env contract,
- *                     broker lease on fd 3, child-exited
- *   4  CONTEXT MENU   populate_context_menu (host field since 2.8.15)
- *   5  KEYBOARD       host skips shortcuts on takeover windows — the
- *                     plugin implements its own (root + VTE handlers)
- *   6  APP WIDGET     your content: pyfiglet output streamed into a view
- *   7  CREATE         create_window_widget — build and return the widget
- *   8  DESTROY        destroy_window_widget — free plugin state
- *   9  DESCRIPTOR     Terminal9NativePluginV1 + the exported entry point
- *
- * The matching loader side (pane commands + the .9help fragment that
- * appends a 9help section) lives in example.bash / example.9help.
- *
- * Build: make native-example-plugin
- * Run:   TERMINAL9_WINDOW_PLUGIN=example.native  *        TERMINAL9_NATIVE_PLUGIN_DIR=plugins terminal9
- */
+// native-example — reference module for the Terminal9 native plugin ABI v1
+// (terminal9-native-plugin.h). The file is sectioned after the ABI doc
+// (abi.html): each banner names the ABI contract that part implements.
+//
+//   1  STATE          instance_data — survives until teardown
+//   2  HOST API       host-> callbacks: message, close, menus, accel,
+//                     context-menu populator
+//   3  TERMINAL       the required embedded pane: palette, env contract,
+//                     broker lease on fd 3, child-exited
+//   4  CONTEXT MENU   populate_context_menu (host field since 2.8.15)
+//   5  KEYBOARD       host skips shortcuts on takeover windows — the
+//                     plugin implements its own (root + VTE handlers)
+//   6  APP WIDGET     your content: pyfiglet output streamed into a view
+//   7  CREATE         create_window_widget — build and return the widget
+//   8  DESTROY        destroy_window_widget — free plugin state
+//   9  DESCRIPTOR     Terminal9NativePluginV1 + the exported entry point
+//
+// The matching loader side (pane commands + the .9help fragment that
+// appends a 9help section) lives in example.bash / example.9help.
+//
+// Build: make native-example-plugin
+// Run:   TERMINAL9_WINDOW_PLUGIN=example.native  *        TERMINAL9_NATIVE_PLUGIN_DIR=plugins terminal9
+//
 #include "terminal9-native-plugin.h"
 #include "terminal9-window-controls.h"
 #include <vte/vte.h>
@@ -54,9 +54,9 @@ struct ExampleInstance {
     guint render_timer;
 };
 
-/* Accumulates one pyfiglet render's stdout until the child closes the pipe.
- * finish() overrides what happens to the collected output (default: show
- * it in the text view). */
+// Accumulates one pyfiglet render's stdout until the child closes the pipe.
+// finish() overrides what happens to the collected output (default: show
+// it in the text view).
 struct FigletRender {
     ExampleInstance *instance;
     GString *out;
@@ -90,8 +90,8 @@ void close_window(GtkButton *, gpointer data)
 // 9* commands work (see the PANE ENV article in abi.html).
 // ------------------------------------------------------------------------
 
-/* Terminal9's stock pane palette — the private palette is used when the
- * window was spawned from a `9private on` pane. */
+// Terminal9's stock pane palette — the private palette is used when the
+// window was spawned from a `9private on` pane.
 void set_vte_palette(ExampleInstance *instance)
 {
     GdkRGBA fg, bg;
@@ -114,10 +114,10 @@ void set_vte_palette(ExampleInstance *instance)
     }
 }
 
-/* Same contract a regular pane gets: when the broker is installed we run
- * the network launcher and hand it a lease pipe on fd 3 — the broker
- * releases the pane's lease when it dies. Falls back to a direct shell
- * when the broker socket is absent. */
+// Same contract a regular pane gets: when the broker is installed we run
+// the network launcher and hand it a lease pipe on fd 3 — the broker
+// releases the pane's lease when it dies. Falls back to a direct shell
+// when the broker socket is absent.
 void spawn_pane(ExampleInstance *instance)
 {
     gchar **envv = g_get_environ();
@@ -129,10 +129,10 @@ void spawn_pane(ExampleInstance *instance)
         g_snprintf(self_id, sizeof self_id, "%ld", (long)getpid());
         envv = g_environ_setenv(envv, "TERM9_OWNER", self_id, TRUE);
     }
-    /* Same defaults a regular pane carries: the handoff cgroup leaf so the
-     * gate join knows where we started, the history binary that drives the
-     * encrypted-history unlock prompt, and the resource root the bashrc
-     * probes. */
+    // Same defaults a regular pane carries: the handoff cgroup leaf so the
+    // gate join knows where we started, the history binary that drives the
+    // encrypted-history unlock prompt, and the resource root the bashrc
+    // probes.
     {
         gchar *cg = nullptr;
         if (g_file_get_contents("/proc/self/cgroup", &cg, nullptr, nullptr)
@@ -181,9 +181,9 @@ void spawn_pane(ExampleInstance *instance)
         envv = g_environ_setenv(envv, "TERMINAL9_RESOURCE_ROOT",
                                 resource_root, TRUE);
     }
-    /* set -u scripts like 9help expand $TERMINAL9_SOURCE_ROOT unguarded —
-     * the host only sets it for build-tree launches, so give installed
-     * panes a harmless value (the resource root dir also carries plugins). */
+    // set -u scripts like 9help expand $TERMINAL9_SOURCE_ROOT unguarded —
+    // the host only sets it for build-tree launches, so give installed
+    // panes a harmless value (the resource root dir also carries plugins).
     if (!g_environ_getenv(envv, "TERMINAL9_SOURCE_ROOT"))
         envv = g_environ_setenv(envv, "TERMINAL9_SOURCE_ROOT",
                                 resource_root ? resource_root : "", TRUE);
@@ -207,8 +207,8 @@ void spawn_pane(ExampleInstance *instance)
         g_file_test(launcher, G_FILE_TEST_IS_REGULAR) &&
         g_file_test("/run/terminal9-network/control", G_FILE_TEST_EXISTS);
 
-    /* A real pane also carries the resolved launchers so `terminal9 pane`
-     * and ram-session commands work. */
+    // A real pane also carries the resolved launchers so `terminal9 pane`
+    // and ram-session commands work.
     if (launcher)
         envv = g_environ_setenv(envv, "TERMINAL9_LAUNCHER", launcher, TRUE);
     if (!g_environ_getenv(envv, "TERMINAL9_RAM_LAUNCHER") &&
@@ -282,8 +282,8 @@ void spawn_pane(ExampleInstance *instance)
     g_strfreev(envv);
 }
 
-/* Typing `exit` in the pane closes the window — same contract as a
- * regular pane. */
+// Typing `exit` in the pane closes the window — same contract as a
+// regular pane.
 void on_pane_child_exited(VteTerminal *, gint, gpointer data)
 {
     auto *instance = static_cast<ExampleInstance *>(data);
@@ -415,8 +415,8 @@ const gchar *figlet_binary(void)
     return bin;
 }
 
-/* Run `pyfiglet <args>` async and stream its stdout into the text view —
- * this is the same path the pane commands (`fig`, `figfonts`, ...) use. */
+// Run `pyfiglet <args>` async and stream its stdout into the text view —
+// this is the same path the pane commands (`fig`, `figfonts`, ...) use.
 void run_figlet(ExampleInstance *instance, const gchar **args,
                 const gchar *fallback_text,
                 void (*finish)(FigletRender *) = nullptr)
@@ -456,8 +456,8 @@ void run_figlet(ExampleInstance *instance, const gchar **args,
                    on_figlet_output, render);
 }
 
-/* The font field is a combo fed by `pyfiglet -l` — pick from the list or
- * type a name; the entry child yields either. */
+// The font field is a combo fed by `pyfiglet -l` — pick from the list or
+// type a name; the entry child yields either.
 const gchar *font_name(ExampleInstance *instance)
 {
     return gtk_entry_get_text(GTK_ENTRY(
@@ -469,8 +469,8 @@ void on_entry_changed(GtkEditable *, gpointer);
 void finish_font_list(FigletRender *render)
 {
     auto *instance = render->instance;
-    /* Populating fires "changed" per row — block it so the bulk append
-     * doesn't queue a render per font. */
+    // Populating fires "changed" per row — block it so the bulk append
+    // doesn't queue a render per font.
     g_signal_handlers_block_by_func(instance->font_entry,
         reinterpret_cast<gpointer>(on_entry_changed), instance);
     gchar **lines = g_strsplit(render->out->str, "\n", -1);
@@ -491,8 +491,8 @@ void load_fonts(ExampleInstance *instance)
     run_figlet(instance, args, "", finish_font_list);
 }
 
-/* The view's real width in monospace columns — pyfiglet defaults to 80
- * and wraps far too early for the widget. */
+// The view's real width in monospace columns — pyfiglet defaults to 80
+// and wraps far too early for the widget.
 gint figlet_cols(ExampleInstance *instance)
 {
     PangoLayout *layout =
@@ -510,8 +510,8 @@ gint figlet_cols(ExampleInstance *instance)
 
 void render_figlet(ExampleInstance *instance);
 
-/* Wrap width tracks the window: re-render on resize, debounced so a
- * drag resizes the widget once, not per pixel. */
+// Wrap width tracks the window: re-render on resize, debounced so a
+// drag resizes the widget once, not per pixel.
 gboolean on_render_timer(gpointer data)
 {
     auto *instance = static_cast<ExampleInstance *>(data);
@@ -529,8 +529,8 @@ void on_figlet_size_allocate(GtkWidget *, GdkRectangle *, gpointer data)
         g_timeout_add(150, on_render_timer, instance);
 }
 
-/* Figlet fonts are fixed-size bitmaps, so "font size" is the view's
- * font size — a small CSS provider on the text view sets it. */
+// Figlet fonts are fixed-size bitmaps, so "font size" is the view's
+// font size — a small CSS provider on the text view sets it.
 void set_view_font_size(ExampleInstance *instance)
 {
     const gchar *text = gtk_entry_get_text(GTK_ENTRY(
@@ -561,8 +561,8 @@ const gchar *entry_text_or_default(ExampleInstance *instance)
     return text && *text ? text : "Terminal9";
 }
 
-/* fig <text> — honors the font field; the pane command accepts the same
- * pyfiglet flags these buttons pass. */
+// fig <text> — honors the font field; the pane command accepts the same
+// pyfiglet flags these buttons pass.
 void render_figlet(ExampleInstance *instance)
 {
     const gchar *font = font_name(instance);
@@ -605,8 +605,8 @@ void on_fig_info(GtkButton *, gpointer data)             // figinfo <font>
     run_figlet(instance, args, "");
 }
 
-/* Mirror and Flip are toggles — they compose with the chosen font rather
- * than resetting it (and vice versa). */
+// Mirror and Flip are toggles — they compose with the chosen font rather
+// than resetting it (and vice versa).
 void on_fig_mirror(GtkToggleButton *b, gpointer data)    // fig -r toggle
 {
     auto *instance = static_cast<ExampleInstance *>(data);
@@ -621,7 +621,7 @@ void on_fig_flip(GtkToggleButton *b, gpointer data)      // fig -F toggle
     render_figlet(instance);
 }
 
-/* The view's current text — shared by Copy and Save. */
+// The view's current text — shared by Copy and Save.
 gchar *figlet_text(ExampleInstance *instance)
 {
     GtkTextBuffer *buf =
@@ -680,12 +680,12 @@ void on_entry_changed(GtkEditable *, gpointer data)
 // widget listens on a per-window unix socket ($EXAMPLE_SOCKET is stamped
 // into the pane env by spawn_pane) and runs the same dispatch the
 // buttons and menu items use. One command per connection; the loader's
-// `9ex` sends them.
+// `9py` sends them.
 // ------------------------------------------------------------------------
 
-/* Set the initial split at 12 terminal rows, once. Runs on the paned's
- * first allocation (the VTE has font metrics by then) and disconnects
- * itself so the divider stays draggable afterward. */
+// Set the initial split at 12 terminal rows, once. Runs on the paned's
+// first allocation (the VTE has font metrics by then) and disconnects
+// itself so the divider stays draggable afterward.
 void on_paned_first_alloc(GtkWidget *paned, GtkAllocation *, gpointer data)
 {
     auto *instance = static_cast<ExampleInstance *>(data);
@@ -697,22 +697,22 @@ void on_paned_first_alloc(GtkWidget *paned, GtkAllocation *, gpointer data)
         paned, reinterpret_cast<gpointer>(on_paned_first_alloc), data);
 }
 
-/* The single command surface — buttons, menus and `9ex` all land here.
- * Returns a reply string for socket callers; UI callers ignore it. */
+// The single command surface — buttons, menus and `9py` all land here.
+// Returns a reply string for socket callers; UI callers ignore it.
 std::string dispatch(ExampleInstance *instance, const std::string &cmd)
 {
     const std::string word = cmd.substr(0, cmd.find(' '));
     const std::string rest =
         cmd.size() > word.size() ? cmd.substr(word.size() + 1) : "";
     if (word == "help")
-        return "9ex commands: message|render [text]|font <name>|fonts|"
+        return "9py commands: message|render [text]|font <name>|fonts|"
                "info [font]|mirror|flip|copy|save [file]|close";
     if (word == "message") {
         show_message(nullptr, instance);
         return "shown";
     }
     if (word == "close") {
-        /* Reply must reach the pane before teardown — close on idle. */
+// Reply must reach the pane before teardown — close on idle.
         g_idle_add(+[](gpointer d) -> gboolean {
             auto *i = static_cast<ExampleInstance *>(d);
             i->host->close_window(i->window);
@@ -728,8 +728,8 @@ std::string dispatch(ExampleInstance *instance, const std::string &cmd)
     }
     if (word == "fonts") { on_fig_fonts(nullptr, instance); return "listed"; }
     if (word == "font") {
-        /* Setting the entry fires "changed" -> renders the current text
-         * in the new font, exactly like picking it in the combo. */
+        // Setting the entry fires "changed" -> renders the current text
+        // in the new font, exactly like picking it in the combo.
         if (!rest.empty())
             gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(
                     GTK_BIN(instance->font_entry))), rest.c_str());
@@ -819,8 +819,8 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                                           private_mode, nullptr, nullptr,
                                           nullptr, FALSE, FALSE, 0};
 
-    /* The pane sits on top, always: a vertical paned owns the split so the
-     * divider can be dragged but never removed. */
+    // The pane sits on top, always: a vertical paned owns the split so the
+    // divider can be dragged but never removed.
     GtkWidget *root = gtk_paned_new(GTK_ORIENTATION_VERTICAL);
 
     instance->vte = vte_terminal_new();
@@ -863,11 +863,11 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     g_signal_connect(instance->entry, "changed",
                      G_CALLBACK(on_entry_changed), instance);
 
-    /* The pane commands as buttons — the same pyfiglet calls the loader
-     * exports as `fig`, `figfont` and `figfonts`; `figinfo`/`9ex info`,
-     * `9ex message` and `9ex close` stay reachable through the socket
-     * and the _Example menu even without a button. The size combo sets
-     * the view font size (figlet fonts themselves are fixed-size). */
+    // The pane commands as buttons — the same pyfiglet calls the loader
+    // exports as `fig`, `figfont` and `figfonts`; `figinfo`/`9py info`,
+    // `9py message` and `9py close` stay reachable through the socket
+    // and the _Example menu even without a button. The size combo sets
+    // the view font size (figlet fonts themselves are fixed-size).
     GtkWidget *figactions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *render = gtk_button_new_with_label("Render");
     GtkWidget *copyb  = gtk_button_new_with_label("Copy");
@@ -924,8 +924,8 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                                          instance);
     g_signal_connect(root, "key-press-event", G_CALLBACK(on_root_key),
                      instance);
-    /* Also connect on the VTE: its class handler consumes
-     * accelerator-looking keys before they can bubble to the root. */
+    // Also connect on the VTE: its class handler consumes
+    // accelerator-looking keys before they can bubble to the root.
     g_signal_connect(instance->vte, "key-press-event",
                      G_CALLBACK(on_root_key), instance);
     start_socket(instance);
@@ -966,7 +966,10 @@ const Terminal9NativePluginV1 plugin {
     TERMINAL9_NATIVE_PLUGIN_ABI_VERSION,
     sizeof(Terminal9NativePluginV1),
     "example.native",
-    "Example",
+    // Display name — the host uses it for the window title
+    // (gtk_window_set_title runs after create returns, so this string,
+    // not a host->set_window_title call, wins) and for log lines.
+    "example - pyfiglet",
     create_window,
     destroy_window
 };
