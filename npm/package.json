@@ -5,11 +5,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0hex01/terminal9-3.9.38.git"
+    "url": "git+https://github.com/0hex01/terminal9.git"
   },
   "homepage": "https://terminal9.neocities.org",
   "bugs": {
-    "url": "https://github.com/0hex01/terminal9-3.9.38/issues"
+    "url": "https://github.com/0hex01/terminal9/issues"
   },
   "keywords": [
     "terminal",
