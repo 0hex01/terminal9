@@ -49,14 +49,23 @@ extern "C" {
 
 /* ---- Loader activation convention ----
  *
- * A .bash loader under a scanned plugin dir is sourced into every pane.
- * A peer plugin that ships dormant installs its loader outside those
- * dirs and activates through a named pane command gated by `sudo -v`
- * (the shared sudo ticket — sourcing executable code is privileged,
- * same class as 9sandbox/9vm activation). `example()` in
- * terminal9.bashrc + /usr/share/terminal9/example/ is the reference:
- * the activator sources the loader and surfaces its .9help fragment
- * through TERMINAL9_9HELP_SECTIONS.
+ * A .bash loader under a scanned plugin dir is sourced into every pane,
+ * and a .so under a scanned dir registers in every instance. A peer
+ * plugin that ships dormant installs BOTH halves outside those dirs and
+ * activates through named pane commands gated by `sudo -v` (the shared
+ * sudo ticket — sourcing executable code is privileged, same class as
+ * 9sandbox/9vm activation). /usr/share/terminal9/example/ is the
+ * reference, with two activators in terminal9.bashrc:
+ *
+ *   example()    — sources the loader into the calling pane (text
+ *                  commands) and surfaces its .9help fragment through
+ *                  TERMINAL9_9HELP_SECTIONS.
+ *   9pyfiglet()  — runs the GUI half: spawns `terminal9` with
+ *                  TERMINAL9_WINDOW_PLUGIN=<id> for the takeover and
+ *                  TERMINAL9_NATIVE_PLUGIN_DIR=<dormant dir> so the
+ *                  plugin scan finds the dormant .so. The window's pane
+ *                  auto-sources the loader on its socket marker, so the
+ *                  widget commands exist only where the window is.
  */
 
 /* ---- Keyboard shortcuts in plugin windows — REQUIRED ----

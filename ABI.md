@@ -129,16 +129,22 @@ every pane and provides the text-command surface.
 **Loader activation convention.** A loader under a scanned plugin dir
 (`$TERMINAL9_RESOURCE_ROOT/plugins`, `$TERMINAL9_SOURCE_ROOT/plugins`,
 `$TERMINAL9_PLUGIN_DIR`, `~/.config/terminal9/plugins`) is sourced into
-every pane — appropriate for installed plugins, wrong for a bundled
-reference. Dormant-shipped plugins instead install the loader outside
-the scanned dirs (example lives at `/usr/share/terminal9/example/`) and
-activate through a named pane command **gated by `sudo -v`**: sourcing
-pulls executable code into the shell, so it is privileged like
-9sandbox/9vm and rides the shared sudo ticket — silent while a ticket
-or `9passwordx` window is live. `terminal9.bashrc`'s `example()` is the
-reference; after sourcing it also surfaces the plugin's `.9help`
-fragment through `TERMINAL9_9HELP_SECTIONS` so `9help` advertises what
-just loaded.
+every pane, and a `.so` under one registers in every instance —
+appropriate for installed plugins, wrong for a bundled reference.
+Dormant-shipped plugins instead install BOTH halves outside the scanned
+dirs (example lives at `/usr/share/terminal9/example/`) and activate
+through named pane commands **gated by `sudo -v`**: activation pulls
+executable code into a shell, so it is privileged like 9sandbox/9vm and
+rides the shared sudo ticket — silent while a ticket or `9passwordx`
+window is live. `terminal9.bashrc` carries the two reference
+activators: `example()` sources the loader into the calling pane (and
+surfaces the `.9help` fragment through `TERMINAL9_9HELP_SECTIONS` so
+`9help` advertises what just loaded); `9pyfiglet()` runs the GUI half —
+it spawns `terminal9` with `TERMINAL9_WINDOW_PLUGIN=<id>` and
+`TERMINAL9_NATIVE_PLUGIN_DIR` pointing at the dormant dir so the plugin
+scan finds the `.so`, and the window's pane auto-sources the loader on
+its `EXAMPLE_SOCKET` marker so `fig`/`9py` exist exactly where the
+widget is.
 
 - **Imported tool commands** — `fig`, `figfont`, `figfonts`, `figinfo`
   wrap pyfiglet thinly, probe with `command -v`, and degrade politely.

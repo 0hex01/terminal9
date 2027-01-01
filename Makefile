@@ -21,7 +21,7 @@ shell/blesh/ble.sh: $(BLSH_ARCHIVE) $(BLSH_PATCH)
 	patch --batch --forward --fuzz=0 --no-backup-if-mismatch --directory=shell/blesh -p1 < $(BLSH_PATCH)
 	touch $@
 
-install: terminal9
+install: terminal9 plugins/native-example.so
 	# 9* pane commands live in the binary (terminal9 9cmd/9help/9paste/
 	# 9ram/9gui) or /usr/libexec/terminal9 — nothing 9* goes on PATH.
 	install -Dm755 shell/9history "$(DESTDIR)$(PREFIX)/libexec/terminal9/9history"
@@ -44,10 +44,12 @@ install: terminal9
 	rm -f "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/clientweb-terminal9.bash"
 	install -m644 plugins/README.md ABI.md "$(DESTDIR)$(PREFIX)/share/terminal9/plugins/"
 	# Reference plugin ships non-active: the loader glob-sources every *.bash
-	# in plugins/, so example.bash/example.9help live next door where a user
-	# can opt in with `plugin /usr/share/terminal9/example/example.bash`.
+	# and the host every *.so in plugins/, so all three example files live
+	# next door in example/. `example` loads the text half into a pane;
+	# `9pyfiglet` runs the GUI half (spawn env points the plugin scan here).
 	install -d "$(DESTDIR)$(PREFIX)/share/terminal9/example"
 	install -m644 plugins/example.bash plugins/example.9help "$(DESTDIR)$(PREFIX)/share/terminal9/example/"
+	install -m755 plugins/native-example.so "$(DESTDIR)$(PREFIX)/share/terminal9/example/"
 	install -Dm644 plugins/terminal9-native-plugin.h "$(DESTDIR)$(PREFIX)/include/terminal9/terminal9-native-plugin.h"
 	install -Dm644 plugins/terminal9-window-controls.h "$(DESTDIR)$(PREFIX)/include/terminal9/terminal9-window-controls.h"
 	install -Dm755 network/history-helper "$(DESTDIR)/usr/libexec/terminal9-network/history-helper"

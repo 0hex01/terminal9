@@ -4001,6 +4001,12 @@ Commands
   9signed-on         Require helper hash verification before history unlock (default)
   9signed-off        Disable helper hash verification (sudo; high risk)
   9signed-status     Show whether signed-artifact enforcement is enabled
+  example            Load the bundled example plugin into this pane
+                     (sudo; adds fig/figfont/figfonts/figinfo + its 9help
+                     section — the convention for dormant peer plugins)
+  9pyfiglet          Open the example plugin's GUI window (sudo; spawns a
+                     native-plugin window whose pane drives the widget
+                     with 9py)
 
 
   terminal9          Launch Terminal9

@@ -3,11 +3,13 @@
 #
 # DORMANT BY DESIGN (peer-plugin convention): this file installs to
 # /usr/share/terminal9/example/ — outside the scanned dirs below — so it
-# is NOT auto-sourced into panes. The pane's `example` command activates
-# it: sudo-gated (shared sudo ticket, like 9sandbox/9vm), sources this
-# file into that one pane, and surfaces example.9help through
-# TERMINAL9_9HELP_SECTIONS. Peer plugins that ship dormant should do the
-# same: dormant path + named activator + sudo -v gate.
+# is NOT auto-sourced into panes. Two sudo-gated commands activate it:
+#   example    — sources this file into THIS pane (text commands only)
+#   9pyfiglet  — spawns the GUI half: a takeover window on the dormant
+#                native-example.so; that window's pane auto-sources this
+#                file (EXAMPLE_SOCKET) so fig/9py drive the widget.
+# Peer plugins that ship dormant should do the same: dormant path +
+# named activator + sudo -v gate.
 #
 # WHAT A LOADER IS
 #   A `.bash` file that terminal9's plugin framework SOURCES into every new

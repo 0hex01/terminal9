@@ -89,6 +89,19 @@ example() {
     printf 'Terminal9: example plugin active in this pane (fig, figfont, figfonts, figinfo).\n'
 }
 
+# 9pyfiglet — run the example's GUI half: spawn a takeover window on
+# native-example.so (dormant in example/, found via the spawn env). The
+# window's pane auto-loads the dormant loader — see below — so opening
+# the window is the same privileged activation and gets the same gate.
+9pyfiglet() {
+    local d=/usr/share/terminal9/example
+    [[ -r $d/native-example.so ]] || {
+        printf '9pyfiglet: reference plugin not installed (%s).\n' "$d" >&2; return 1; }
+    /usr/bin/sudo -p 'Terminal9: open the example plugin window (sudo password): ' -v || return 1
+    ( TERMINAL9_WINDOW_PLUGIN=example.native TERMINAL9_NATIVE_PLUGIN_DIR=$d \
+        command terminal9 >/dev/null 2>&1 & )
+}
+
 9signed-on()     { command "$_terminal9_libexec/9signed-on" "$@"; }
 9signed-off()    { command "$_terminal9_libexec/9signed-off" "$@"; }
 9signed-status() { command "$_terminal9_libexec/9signed-status" "$@"; }
@@ -148,6 +161,12 @@ if [[ -r $_terminal9_plugin_loader ]]; then
     source "$_terminal9_plugin_loader"
 fi
 unset _terminal9_plugin_loader
+
+# A native-example window's pane (EXAMPLE_SOCKET exported by the .so)
+# gets the dormant loader automatically — the sudo-gated 9pyfiglet spawn
+# was the activation, and fig/9py must exist here to drive the widget.
+[[ -n ${EXAMPLE_SOCKET:-} && -r /usr/share/terminal9/example/example.bash ]] &&
+    source /usr/share/terminal9/example/example.bash
 
 # Respect a line editor already initialized by the user's Bash configuration.
 declare -F ble-attach >/dev/null && return

@@ -1,4 +1,6 @@
  EXAMPLE PLUGIN — figlet text commands (defined by plugins/example.bash)
+   9pyfiglet             open the example GUI window — its pane adds 9py
+                         widget commands (see the 9PY section there)
    fig <text>            render text as ASCII art — every pyfiglet flag passes through:
      fig -f <font> <text>      pick a font (list below)
      fig -w <cols> <text>      wrap/justify to width

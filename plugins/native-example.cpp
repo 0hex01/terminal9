@@ -19,7 +19,8 @@
 // appends a 9help section) lives in example.bash / example.9help.
 //
 // Build: make native-example-plugin
-// Run:   TERMINAL9_WINDOW_PLUGIN=example.native  *        TERMINAL9_NATIVE_PLUGIN_DIR=plugins terminal9
+// Run:   9pyfiglet  (installed; sudo-gated in terminal9.bashrc) or:
+//        TERMINAL9_WINDOW_PLUGIN=example.native TERMINAL9_NATIVE_PLUGIN_DIR=plugins terminal9
 //
 #include "terminal9-native-plugin.h"
 #include "terminal9-window-controls.h"
