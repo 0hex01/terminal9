@@ -1,4 +1,4 @@
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
 
 # Building Terminal9
 
@@ -135,4 +135,4 @@ make clean    # removes ./terminal9, tests/selection, shell/blesh/
 </pre>
 </div>
 
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)

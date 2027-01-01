@@ -1,4 +1,4 @@
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
 
 # Writing a Terminal9 Plugin
 
@@ -449,4 +449,4 @@ See [Kodachi setup](VM.md#kodachi-xfce).
 </pre>
 </div>
 
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)

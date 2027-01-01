@@ -1,4 +1,4 @@
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
 
 # Code of Conduct
 
@@ -19,4 +19,4 @@ Report conduct issues privately to Michael McClure
 </pre>
 </div>
 
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)

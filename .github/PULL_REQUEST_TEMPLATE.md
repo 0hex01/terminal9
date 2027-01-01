@@ -1,4 +1,4 @@
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
 
 ## Summary
 
@@ -16,4 +16,4 @@
 </pre>
 </div>
 
-![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner1.svg)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner2.svg)
