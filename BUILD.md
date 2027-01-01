@@ -125,3 +125,12 @@ make clean    # removes ./terminal9, tests/selection, shell/blesh/
 ```
 
 `pkg/` and `*.deb` are build artifacts and can be deleted freely.
+
+```text
+© Michael McClure
+
+ _   _   _   _   _   _   _     _   _   _   _   _   _   _  
+ / \ / \ / \ / \ / \ / \ / \   / \ / \ / \ / \ / \ / \ / \ 
+( M | I | C | H | A | E | L ) ( M | c | C | L | U | R | E )
+ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/   \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ 
+```

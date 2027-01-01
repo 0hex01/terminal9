@@ -342,3 +342,12 @@ network paths in disposable namespaces.
 ## License
 
 MIT — Copyright (c) 2026 Michael McClure (0hex01). See LICENSE.
+
+```text
+© Michael McClure
+
+ _   _   _   _   _   _   _     _   _   _   _   _   _   _  
+ / \ / \ / \ / \ / \ / \ / \   / \ / \ / \ / \ / \ / \ / \ 
+( M | I | C | H | A | E | L ) ( M | c | C | L | U | R | E )
+ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/   \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ 
+```

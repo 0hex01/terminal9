@@ -160,3 +160,12 @@ plugin "/path/to/clientweb-2.11-terminal9.bash"
 The 2.11 launcher uses the CEF native plugin ID `clientweb-2.11` and removes the
 obsolete user-installed ClientWeb launcher and module as part of installation.
 Terminal9 no longer bundles the old WebKit ClientWeb launcher.
+
+```text
+© Michael McClure
+
+ _   _   _   _   _   _   _     _   _   _   _   _   _   _  
+ / \ / \ / \ / \ / \ / \ / \   / \ / \ / \ / \ / \ / \ / \ 
+( M | I | C | H | A | E | L ) ( M | c | C | L | U | R | E )
+ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/   \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ 
+```

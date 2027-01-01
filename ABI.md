@@ -245,3 +245,12 @@ Read `native-example.cpp` top to bottom — the banner comments number the
 sections to match this document and abi.html. Then read `example.bash`;
 its file header documents the loader sourcing contract and each section
 explains which ABI rule it demonstrates.
+
+```text
+© Michael McClure
+
+ _   _   _   _   _   _   _     _   _   _   _   _   _   _  
+ / \ / \ / \ / \ / \ / \ / \   / \ / \ / \ / \ / \ / \ / \ 
+( M | I | C | H | A | E | L ) ( M | c | C | L | U | R | E )
+ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/   \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ 
+```

@@ -439,3 +439,12 @@ See [Kodachi setup](VM.md#kodachi-xfce).
 - `abi_version` and `struct_size` are validated before use; incompatible
   modules are skipped. Returning `nullptr` from the entry point is the
   sanctioned way to refuse an unexpected host.
+
+```text
+© Michael McClure
+
+ _   _   _   _   _   _   _     _   _   _   _   _   _   _  
+ / \ / \ / \ / \ / \ / \ / \   / \ / \ / \ / \ / \ / \ / \ 
+( M | I | C | H | A | E | L ) ( M | c | C | L | U | R | E )
+ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/   \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ 
+```

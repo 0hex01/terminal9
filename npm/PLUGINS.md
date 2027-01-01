@@ -24,3 +24,12 @@ closes. The Debian package includes `terminal9_hello` as an example.
 Plugins are trusted shell code and run with the same permissions and isolation
 as their pane. Do not install plugins from untrusted sources. The separate
 `9vm` guest does not load host Terminal9 plugins.
+
+```text
+© Michael McClure
+
+ _   _   _   _   _   _   _     _   _   _   _   _   _   _  
+ / \ / \ / \ / \ / \ / \ / \   / \ / \ / \ / \ / \ / \ / \ 
+( M | I | C | H | A | E | L ) ( M | c | C | L | U | R | E )
+ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/   \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ \\_/ 
+```
