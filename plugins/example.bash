@@ -85,16 +85,45 @@ HELP
 }
 
 # ---------------------------------------------------------------------------
-# 9help — append a section to the pane's built-in help.
+# 9help — two ways to append a section to the pane's built-in help.
 #
-# Terminal9's `9help` script cats every `*.9help` file sitting next to the
-# loaders in any plugin directory, after the core command list. Appending a
-# section is therefore just shipping a fragment: this loader ships
-# `example.9help` beside it, no code needed.
+# 1. FRAGMENT (unconditional): `9help` cats every `*.9help` file sitting
+#    next to the loaders in any plugin directory, after the core list.
+#    `example.9help` beside this loader documents `fig`/`figfont`/
+#    `figfonts`/`figinfo` — pane commands that work in ANY pane, so they
+#    belong there.
 #
-# Fragments are unconditional — they print in every pane. If a section
-# should appear only inside your plugin's own window, do what 9notepad's
-# loader does instead: gate a function appending to
-# TERMINAL9_9HELP_SECTIONS on an env marker your pane exports
-# (e.g. NOTEPAD_SOCKET) and wrap `9help` to run each registered function.
+# 2. SECTION (window-only, shown below): the widget's `9ex` commands only
+#    exist inside an example window, so they must NOT print in ordinary
+#    panes. Gate a help-section function on an env marker your pane
+#    exports (the .so stamps EXAMPLE_SOCKET into the pane env), register
+#    it in TERMINAL9_9HELP_SECTIONS, and wrap `9help` so it runs every
+#    registered function after the system help. This is the same pattern
+#    9notepad uses for `9pad`.
 # ---------------------------------------------------------------------------
+
+_example_help_section() {
+    cat <<'HELP'
+ 9EX — every widget action in this window is a 9ex command in this pane
+   9ex render [text]                       set the entry text + render
+   9ex fonts                               list installed figlet fonts
+   9ex info [font]                         font metadata (uses font field)
+   9ex mirror [on|off]   9ex flip [on|off] transform toggles
+   9ex copy                                art -> clipboard
+   9ex save [file]                         art -> .txt (chooser if no file)
+   9ex message   9ex close                 host message / close window
+HELP
+}
+if [[ -n ${EXAMPLE_SOCKET:-} ]]; then
+    case " ${TERMINAL9_9HELP_SECTIONS[*]-} " in
+        *" _example_help_section "*) ;;
+        *) TERMINAL9_9HELP_SECTIONS+=(_example_help_section) ;;
+    esac
+fi
+9help() {
+    command 9help "$@"
+    local fn
+    for fn in ${TERMINAL9_9HELP_SECTIONS[@]-}; do
+        declare -F "$fn" >/dev/null 2>&1 && "$fn"
+    done
+}

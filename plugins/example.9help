@@ -17,7 +17,3 @@
           doom epic isometric1 poison rounded starwars
           (`figfonts` prints all 425 installed fonts)
 
-   9ex <action>          inside an example window's pane: drive the widget
-                         message  render [text]  fonts  info [font]
-                         mirror  flip  copy  save [file]  close
-                                             (9ex help lists them)

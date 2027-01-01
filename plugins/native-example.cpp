@@ -683,6 +683,20 @@ void on_entry_changed(GtkEditable *, gpointer data)
 // `9ex` sends them.
 // ------------------------------------------------------------------------
 
+/* Set the initial split at 12 terminal rows, once. Runs on the paned's
+ * first allocation (the VTE has font metrics by then) and disconnects
+ * itself so the divider stays draggable afterward. */
+void on_paned_first_alloc(GtkWidget *paned, GtkAllocation *, gpointer data)
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    int h = 12 * vte_terminal_get_char_height(
+        VTE_TERMINAL(instance->vte));
+    if (h > 0)
+        gtk_paned_set_position(GTK_PANED(paned), h);
+    g_signal_handlers_disconnect_by_func(
+        paned, reinterpret_cast<gpointer>(on_paned_first_alloc), data);
+}
+
 /* The single command surface — buttons, menus and `9ex` all land here.
  * Returns a reply string for socket callers; UI callers ignore it. */
 std::string dispatch(ExampleInstance *instance, const std::string &cmd)
@@ -804,6 +818,8 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     instance->vte = vte_terminal_new();
     set_vte_palette(instance);
     gtk_paned_pack1(GTK_PANED(root), instance->vte, TRUE, FALSE);
+    g_signal_connect(root, "size-allocate",
+                     G_CALLBACK(on_paned_first_alloc), instance);
     g_signal_connect(instance->vte, "child-exited",
                      G_CALLBACK(on_pane_child_exited), instance);
 
