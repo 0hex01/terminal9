@@ -1,5 +1,5 @@
 
-## 3.9.37
+## 3.9.38
 
 - ABI: documented the plugin-window keybinding contract end to end —
   terminal9-native-plugin.h "Keyboard shortcuts in plugin windows —

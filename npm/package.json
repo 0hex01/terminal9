@@ -1,15 +1,15 @@
 {
   "name": "@0hex01/terminal9",
-  "version": "3.9.37",
+  "version": "3.9.38",
   "description": "A security-hardened Linux terminal emulator",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/0hex01/terminal9-3.9.37.git"
+    "url": "git+https://github.com/0hex01/terminal9-3.9.38.git"
   },
   "homepage": "https://terminal9.neocities.org",
   "bugs": {
-    "url": "https://github.com/0hex01/terminal9-3.9.37/issues"
+    "url": "https://github.com/0hex01/terminal9-3.9.38/issues"
   },
   "keywords": [
     "terminal",
@@ -33,7 +33,7 @@
     "VM.md",
     "LICENSE",
     "truck-kun-outrun.jpg",
-    "terminal9_3.9.37_amd64.deb",
+    "terminal9_3.9.38_amd64.deb",
     "CHANGELOG.md"
   ],
   "publishConfig": {
