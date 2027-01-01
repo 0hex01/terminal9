@@ -22,6 +22,7 @@
  * Run:   TERMINAL9_WINDOW_PLUGIN=example.native  *        TERMINAL9_NATIVE_PLUGIN_DIR=plugins terminal9
  */
 #include "terminal9-native-plugin.h"
+#include "terminal9-window-controls.h"
 #include <vte/vte.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -295,27 +296,64 @@ gboolean populate_context_menu(GtkWidget *, GtkWidget *menu, gdouble,
 }
 
 // ------------------------------------------------------------------ 5 ---
-// KEYBOARD — the host skips every shortcut on plugin windows, so the
-// module implements the bindings it wants.
+// KEYBOARD — required. The host skips ALL of its shortcuts on takeover
+// windows (its on_key_press returns early for TERMINAL9_WINDOW_PLUGIN),
+// so nothing works — not even quit — until the module wires them itself.
+//
+// Where the machinery lives: terminal9-window-controls.h ships
+// t9_shortcut_for_event(), which maps an event to the host's rebindable
+// action table (T9_SC_*) and reads ~/.config/terminal9/shortcuts.conf so
+// Preferences -> Shortcuts rebinds apply here too.
+//
+// How it is done: connect "key-press-event" on the returned root widget
+// AND on every embedded VteTerminal — VTE's class handler consumes
+// accelerator-looking keys before they can bubble (the signal is
+// RUN_LAST: a handler connected on the VTE runs before its class
+// default). Then dispatch the action inside the module — see below.
 // ------------------------------------------------------------------------
-
-/* Terminal9 skips its own shortcuts on takeover windows, so a module
- * implements the bindings it wants. Connect "key-press-event" on the
- * returned root widget — and on any embedded VteTerminal as well, since
- * VTE's class handler consumes accelerator-looking keys before they can
- * bubble up (the signal is RUN_LAST: a handler connected on the VTE runs
- * before its class default). For the full action table with user rebinds,
- * dispatch through t9_shortcut_for_event() in terminal9-window-controls.h. */
 gboolean on_root_key(GtkWidget *, GdkEventKey *event, gpointer data)
 {
-    if ((event->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK)) ==
-            (GDK_CONTROL_MASK | GDK_SHIFT_MASK) &&
-        (event->keyval == GDK_KEY_q || event->keyval == GDK_KEY_Q)) {
-        auto *instance = static_cast<ExampleInstance *>(data);
+    auto *instance = static_cast<ExampleInstance *>(data);
+    switch (t9_shortcut_for_event(event)) {
+    case T9_SC_QUIT_WINDOW:              // Ctrl+Shift+Q
+    case T9_SC_CLOSE_PANE:               // Ctrl+Shift-W: one pane = window
         instance->host->close_window(instance->window);
         return TRUE;
+    case T9_SC_NEW_WINDOW: {             // Ctrl+Alt+N: another plugin window
+        const gchar *bin = g_getenv("TERMINAL9_BIN");
+        if (!bin || !*bin || !g_file_test(bin, G_FILE_TEST_IS_EXECUTABLE))
+            bin = "/usr/bin/terminal9";
+        gchar *argv[] = {const_cast<gchar *>(bin), nullptr};
+        g_spawn_async(nullptr, argv, nullptr, G_SPAWN_DEFAULT,
+                      nullptr, nullptr, nullptr, nullptr);
+        return TRUE;
     }
-    return FALSE;
+    case T9_SC_COPY:                     // Ctrl+Shift+C
+        if (gtk_widget_has_focus(instance->vte))
+            vte_terminal_copy_clipboard_format(VTE_TERMINAL(instance->vte),
+                                               VTE_FORMAT_TEXT);
+        return TRUE;
+    case T9_SC_PASTE:                    // Ctrl+Shift+V
+        if (gtk_widget_has_focus(instance->vte))
+            vte_terminal_paste_clipboard(VTE_TERMINAL(instance->vte));
+        return TRUE;
+    case T9_SC_ZOOM_IN:                  // Ctrl+= / Ctrl++
+        vte_terminal_set_font_scale(VTE_TERMINAL(instance->vte),
+            vte_terminal_get_font_scale(VTE_TERMINAL(instance->vte)) * 1.1);
+        return TRUE;
+    case T9_SC_ZOOM_OUT:                 // Ctrl+-
+        vte_terminal_set_font_scale(VTE_TERMINAL(instance->vte),
+            vte_terminal_get_font_scale(VTE_TERMINAL(instance->vte)) / 1.1);
+        return TRUE;
+    case T9_SC_ZOOM_RESET:               // Ctrl+0
+        vte_terminal_set_font_scale(VTE_TERMINAL(instance->vte), 1.0);
+        return TRUE;
+    case T9_SC_FULLSCREEN:               // F11
+        gtk_window_fullscreen(GTK_WINDOW(instance->window));
+        return TRUE;
+    default:
+        return FALSE;   // unhandled keys keep propagating
+    }
 }
 
 // ------------------------------------------------------------------ 6 ---

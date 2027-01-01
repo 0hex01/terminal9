@@ -12,7 +12,7 @@ terminal9: terminal9.cpp terminal9-prefs.cpp terminal9-settings.h history_crypto
 
 native-example-plugin: plugins/native-example.so
 
-plugins/native-example.so: plugins/native-example.cpp plugins/terminal9-native-plugin.h
+plugins/native-example.so: plugins/native-example.cpp plugins/terminal9-native-plugin.h plugins/terminal9-window-controls.h
 	$(CXX) $(CXXFLAGS) -fPIC -shared -o $@ $< $(LDLIBS)
 
 shell/blesh/ble.sh: $(BLSH_ARCHIVE) $(BLSH_PATCH)

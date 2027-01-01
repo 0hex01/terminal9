@@ -47,26 +47,35 @@ extern "C" {
  * reach the host. plugins/native-example.cpp has the reference spawn.
  */
 
-/* ---- Keyboard shortcuts in plugin windows ----
+/* ---- Keyboard shortcuts in plugin windows — REQUIRED ----
  *
  * Terminal9 deliberately skips ALL of its own shortcuts on takeover
  * windows (the window's exec environ carries TERMINAL9_WINDOW_PLUGIN, and
- * the host's on_key_press returns FALSE early for it). A plugin that wants
- * the familiar bindings must therefore implement them itself:
+ * the host's on_key_press returns FALSE early for it). Nothing works —
+ * not even quit — until the module wires the bindings itself.
  *
+ * Where the machinery lives: ship terminal9-window-controls.h next to the
+ * module (plugins/ carries a copy). Its t9_shortcut_for_event() maps an
+ * event to the host's rebindable action table (T9_SC_*) and reads
+ * ~/.config/terminal9/shortcuts.conf, so rebinds made in Preferences ->
+ * Shortcuts apply to plugin windows too. plugins/native-example.cpp
+ * section 5 is the reference implementation.
+ *
+ * How it is done:
  *   1. Connect "key-press-event" on the plugin's own ROOT widget — the
  *      widget returned by create_window_widget — not on `window`. GDK
  *      propagates key events focus -> ancestors -> toplevel, so a handler
  *      on the root widget sees every key after focused children decline
  *      it and before the host window does. (Clientweb connects on
  *      `owner->root` for embedded takeovers for the same reason.)
- *   2. Dispatch through t9_shortcut_for_event() from
- *      terminal9-window-controls.h. It mirrors the host's action table
- *      and reads ~/.config/terminal9/shortcuts.conf, so user rebinds made
- *      in Preferences -> Shortcuts apply to plugin windows too.
+ *   2. Also connect on every embedded VteTerminal: VTE's class handler
+ *      consumes accelerator-looking keys (Ctrl+Shift+Q/W/C/V, F11) and
+ *      returns TRUE before they can bubble up. key-press-event is
+ *      G_SIGNAL_RUN_LAST, so a handler connected on the VTE runs before
+ *      its class default and can claim the key first.
  *   3. Route the returned action inside the plugin: quit-window /
  *      close-pane -> host->close_window(window); copy/paste/zoom -> the
- *      focused child (a VTE accepts the same actions the pane would);
+ *      focused child (a VTE accepts the same calls the pane would);
  *      fullscreen/rollup -> gtk_window state; new-window/new-tab -> spawn
  *      another `terminal9` (or emit to the plugin's own tab container).
  *      Return TRUE for handled keys so they never reach the host chrome.
