@@ -1,4 +1,4 @@
-![banner](https://cdn.jsdelivr.net/gh/0hex01/terminal9@main/.github/banner.svg?v=2)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner.svg)
 
 ```text
 |_   _|__ _ __ _ __ ___ (_)_ __   __ _| |/ _ \ 
@@ -352,4 +352,4 @@ MIT — Copyright (c) 2026 Michael McClure (0hex01). See LICENSE.
 </pre>
 </div>
 
-![banner](https://cdn.jsdelivr.net/gh/0hex01/terminal9@main/.github/banner.svg?v=2)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner.svg)

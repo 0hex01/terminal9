@@ -1,4 +1,4 @@
-![banner](https://cdn.jsdelivr.net/gh/0hex01/terminal9@main/.github/banner.svg?v=2)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner.svg)
 
 # Terminal9 virtual machine
 
@@ -181,4 +181,4 @@ window along with QEMU, and `9vmopen` reopens it.
 </pre>
 </div>
 
-![banner](https://cdn.jsdelivr.net/gh/0hex01/terminal9@main/.github/banner.svg?v=2)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner.svg)

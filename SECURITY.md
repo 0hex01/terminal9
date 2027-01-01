@@ -1,4 +1,4 @@
-![banner](https://cdn.jsdelivr.net/gh/0hex01/terminal9@main/.github/banner.svg?v=2)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner.svg)
 
 # Security Policy
 
@@ -203,4 +203,4 @@ into the sandbox shell or paste files or secrets you intend to keep outside it.
 </pre>
 </div>
 
-![banner](https://cdn.jsdelivr.net/gh/0hex01/terminal9@main/.github/banner.svg?v=2)
+![banner](https://raw.githubusercontent.com/0hex01/terminal9/main/.github/banner.svg)
