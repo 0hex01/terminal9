@@ -57,12 +57,17 @@ struct ExampleInstance {
     guint render_timer;
 };
 
-// Accumulates one pyfiglet render's stdout until the child closes the pipe.
-// finish() overrides what happens to the collected output (default: show
-// it in the text view).
+// Accumulates one pyfiglet render's stdout until the child closes the
+// pipe; stderr is collected alongside so a helper that exits non-zero
+// leaves a readable traceback in the view instead of a silent blank.
+// finish() overrides what happens to the collected output (default:
+// show it in the text view). open_streams counts down the two watches.
 struct FigletRender {
     ExampleInstance *instance;
     GString *out;
+    GString *err;
+    GIOChannel *err_channel;
+    gint open_streams;
     void (*finish)(struct FigletRender *);
 };
 
@@ -385,25 +390,46 @@ gboolean on_figlet_output(GIOChannel *channel, GIOCondition cond,
                           gpointer data)
 {
     auto *render = static_cast<FigletRender *>(data);
+    GString *sink = channel == render->err_channel ? render->err
+                                                   : render->out;
     if (cond & G_IO_IN) {
         gchar buf[4096];
         gsize n = 0;
         g_io_channel_read_chars(channel, buf, sizeof buf, &n, nullptr);
         if (n)
-            g_string_append_len(render->out, buf, n);
+            g_string_append_len(sink, buf, n);
     }
     if (cond & (G_IO_HUP | G_IO_ERR)) {
-        if (render->finish) {
-            render->finish(render);
-        } else {
-            GtkTextBuffer *buffer = gtk_text_view_get_buffer(
-                GTK_TEXT_VIEW(render->instance->figlet_view));
-            gtk_text_buffer_set_text(buffer, render->out->str, -1);
+        // Drain whatever is still buffered past the last IN dispatch —
+        // HUP can arrive with unread data, and dropping it truncates
+        // long renders (the 400+ font list exceeds one 4k read).
+        for (;;) {
+            gchar buf[4096];
+            gsize n = 0;
+            if (g_io_channel_read_chars(channel, buf, sizeof buf, &n,
+                                        nullptr) != G_IO_STATUS_NORMAL ||
+                n == 0)
+                break;
+            g_string_append_len(sink, buf, n);
         }
-        g_string_free(render->out, TRUE);
         g_io_channel_shutdown(channel, FALSE, nullptr);
         g_io_channel_unref(channel);
-        delete render;
+        if (--render->open_streams == 0) {
+            if (render->finish) {
+                render->finish(render);
+            } else {
+                GtkTextBuffer *buffer = gtk_text_view_get_buffer(
+                    GTK_TEXT_VIEW(render->instance->figlet_view));
+                // stdout empty + stderr non-empty = the helper died;
+                // show the traceback rather than blanking the view.
+                const gchar *text = render->out->len ? render->out->str
+                                                     : render->err->str;
+                gtk_text_buffer_set_text(buffer, text, -1);
+            }
+            g_string_free(render->out, TRUE);
+            g_string_free(render->err, TRUE);
+            delete render;
+        }
         return G_SOURCE_REMOVE;
     }
     return G_SOURCE_CONTINUE;
@@ -439,15 +465,26 @@ void run_figlet(ExampleInstance *instance, const gchar **args,
     for (const gchar **a = args; *a; ++a)
         argv[i++] = const_cast<gchar *>(*a);
 
-    gint out_fd = -1;
+    gint out_fd = -1, err_fd = -1;
     GError *error = nullptr;
     auto *render = new FigletRender {instance, g_string_new(nullptr),
+                                     g_string_new(nullptr), nullptr, 2,
                                      finish};
-    if (!g_spawn_async_with_pipes(nullptr, argv, nullptr, GSpawnFlags(0),
-                                  nullptr, nullptr, nullptr, nullptr, &out_fd,
-                                  nullptr, &error)) {
+    // Spawn helpers from the plugin data dir, never the inherited pane
+    // cwd: `python -m` puts the working directory at the front of
+    // sys.path, so a stray pkg_resources.py / logging.py under wherever
+    // the pane sat imports instead of stdlib and the render dies empty.
+    g_autofree gchar *child_dir =
+        instance->host->get_plugin_data_dir
+            ? instance->host->get_plugin_data_dir("example.native")
+            : nullptr;
+    if (!g_spawn_async_with_pipes(
+            child_dir ? child_dir : g_get_tmp_dir(), argv, nullptr,
+            GSpawnFlags(0), nullptr, nullptr, nullptr, nullptr, &out_fd,
+            &err_fd, &error)) {
         gtk_text_buffer_set_text(buffer, fallback_text, -1);
         g_string_free(render->out, TRUE);
+        g_string_free(render->err, TRUE);
         delete render;
         g_clear_error(&error);
         return;
@@ -456,6 +493,13 @@ void run_figlet(ExampleInstance *instance, const gchar **args,
     g_io_channel_set_encoding(channel, nullptr, nullptr);
     g_io_channel_set_flags(channel, G_IO_FLAG_NONBLOCK, nullptr);
     g_io_add_watch(channel, GIOCondition(G_IO_IN | G_IO_HUP | G_IO_ERR),
+                   on_figlet_output, render);
+    render->err_channel = g_io_channel_unix_new(err_fd);
+    g_io_channel_set_encoding(render->err_channel, nullptr, nullptr);
+    g_io_channel_set_flags(render->err_channel, G_IO_FLAG_NONBLOCK,
+                           nullptr);
+    g_io_add_watch(render->err_channel,
+                   GIOCondition(G_IO_IN | G_IO_HUP | G_IO_ERR),
                    on_figlet_output, render);
 }
 

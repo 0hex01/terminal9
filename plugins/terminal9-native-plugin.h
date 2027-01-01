@@ -91,6 +91,16 @@ extern "C" {
  * printed path list, then removes loader + manifest and offers to
  * purge the owning apt package. Install wipes at upgrade scope;
  * delete wipes at full scope. Same manifest, two scopes.
+ *
+ * Child-process hygiene: a module inherits the terminal9 process's
+ * working directory — whatever directory the pane that launched the
+ * window sat in. Helpers that resolve modules relative to cwd
+ * (`python -m`, `node`, ...) break on stray files there (a user
+ * ~/pkg_resources.py shadowed stdlib and killed every pyfiglet
+ * render). Pass a controlled working_directory to
+ * g_spawn_async_with_pipes — host->get_plugin_data_dir(id) is a clean
+ * per-plugin choice — and capture stderr so helper failures surface
+ * instead of silently blanking output.
  */
 
 /* ---- Keyboard shortcuts in plugin windows — REQUIRED ----

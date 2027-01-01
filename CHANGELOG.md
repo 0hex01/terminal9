@@ -31,6 +31,14 @@
   upgrade scope preserves — after confirming the printed path list,
   then removes loader + manifest and offers to purge the owning apt
   package. Install wipes at upgrade scope; delete at full scope.
+- example plugin: fixed renders silently producing nothing — helper
+  children inherited the launching pane's cwd, and `python -m
+  pyfiglet` resolves cwd first on sys.path, so a stray ~/pkg_resources.py
+  or ~/logging.py shadowed stdlib and every render exited 1 with no
+  output. Helpers now spawn from the plugin data dir (a controlled cwd)
+  and stderr is captured: a failed render shows its traceback in the
+  view instead of a blank buffer. Also drains buffered output on HUP so
+  long renders (the 400+ font list) can't truncate.
 - `9passwordx status` (also `-status`/`--status`) reports whether the
   credential window is armed, how much time is left, and whether the
   sudo ticket is still live or has lapsed to a prompt.
