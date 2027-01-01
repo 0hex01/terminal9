@@ -12,6 +12,7 @@ struct ExampleInstance {
     GtkWidget *entry;
     GtkWidget *figlet_view;
     GtkWidget *vte;
+    GtkWidget *font_entry;
     gboolean private_mode;
 };
 
@@ -291,35 +292,42 @@ gboolean on_figlet_output(GIOChannel *channel, GIOCondition cond,
     return G_SOURCE_CONTINUE;
 }
 
-/* Render the entry text as ASCII art via `pyfiglet` (falling back to
- * `figlet`, then to the plain text) into the read-only text view. The
- * child runs async so typing never blocks the UI. */
-void render_figlet(ExampleInstance *instance)
+const gchar *figlet_binary(void)
 {
-    const gchar *text = gtk_entry_get_text(GTK_ENTRY(instance->entry));
-    if (!text || !*text)
-        text = "Terminal9";
-    GtkTextBuffer *buffer =
-        gtk_text_view_get_buffer(GTK_TEXT_VIEW(instance->figlet_view));
-
     const gchar *bin = nullptr;
     for (const gchar *name : {"pyfiglet", "figlet"})
         if ((bin = g_find_program_in_path(name)))
             break;
+    return bin;
+}
+
+/* Run `pyfiglet <args>` async and stream its stdout into the text view —
+ * this is the same path the pane commands (`fig`, `figfonts`, ...) use. */
+void run_figlet(ExampleInstance *instance, const gchar **args,
+                const gchar *fallback_text)
+{
+    GtkTextBuffer *buffer =
+        gtk_text_view_get_buffer(GTK_TEXT_VIEW(instance->figlet_view));
+    const gchar *bin = figlet_binary();
     if (!bin) {
-        gtk_text_buffer_set_text(buffer, text, -1);
+        gtk_text_buffer_set_text(buffer, fallback_text, -1);
         return;
     }
 
-    gchar *argv[] = {const_cast<gchar *>(bin), const_cast<gchar *>(text),
-                     nullptr};
+    g_autofree gchar **argv =
+        g_new0(gchar *, g_strv_length(const_cast<gchar **>(args)) + 2);
+    gint i = 0;
+    argv[i++] = const_cast<gchar *>(bin);
+    for (const gchar **a = args; *a; ++a)
+        argv[i++] = const_cast<gchar *>(*a);
+
     gint out_fd = -1;
     GError *error = nullptr;
     auto *render = new FigletRender {instance, g_string_new(nullptr)};
     if (!g_spawn_async_with_pipes(nullptr, argv, nullptr, GSpawnFlags(0),
                                   nullptr, nullptr, nullptr, nullptr, &out_fd,
                                   nullptr, &error)) {
-        gtk_text_buffer_set_text(buffer, text, -1);
+        gtk_text_buffer_set_text(buffer, fallback_text, -1);
         g_string_free(render->out, TRUE);
         delete render;
         g_clear_error(&error);
@@ -332,6 +340,69 @@ void render_figlet(ExampleInstance *instance)
                    on_figlet_output, render);
 }
 
+const gchar *entry_text_or_default(ExampleInstance *instance)
+{
+    const gchar *text = gtk_entry_get_text(GTK_ENTRY(instance->entry));
+    return text && *text ? text : "Terminal9";
+}
+
+/* fig <text> — honors the font field; the pane command accepts the same
+ * pyfiglet flags these buttons pass. */
+void render_figlet(ExampleInstance *instance)
+{
+    const gchar *font =
+        gtk_entry_get_text(GTK_ENTRY(instance->font_entry));
+    const gchar *args[4];
+    gint n = 0;
+    if (font && *font) {
+        args[n++] = "-f";
+        args[n++] = font;
+    }
+    args[n++] = entry_text_or_default(instance);
+    args[n] = nullptr;
+    run_figlet(instance, args, entry_text_or_default(instance));
+}
+
+void on_fig_fonts(GtkButton *, gpointer data)            // figfonts
+{
+    const gchar *args[] = {"-l", nullptr};
+    run_figlet(static_cast<ExampleInstance *>(data), args, "");
+}
+
+void on_fig_info(GtkButton *, gpointer data)             // figinfo <font>
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    const gchar *font =
+        gtk_entry_get_text(GTK_ENTRY(instance->font_entry));
+    if (!font || !*font) {
+        gtk_text_buffer_set_text(
+            gtk_text_view_get_buffer(GTK_TEXT_VIEW(instance->figlet_view)),
+            "type a font name in the font field first", -1);
+        return;
+    }
+    const gchar *args[] = {"-f", font, "-i", nullptr};
+    run_figlet(instance, args, "");
+}
+
+void on_fig_mirror(GtkButton *, gpointer data)           // fig -r <text>
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    const gchar *args[] = {"-r", entry_text_or_default(instance), nullptr};
+    run_figlet(instance, args, entry_text_or_default(instance));
+}
+
+void on_fig_flip(GtkButton *, gpointer data)             // fig -F <text>
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    const gchar *args[] = {"-F", entry_text_or_default(instance), nullptr};
+    run_figlet(instance, args, entry_text_or_default(instance));
+}
+
+void on_fig_render(GtkButton *, gpointer data)           // fig [font] <text>
+{
+    render_figlet(static_cast<ExampleInstance *>(data));
+}
+
 void on_entry_changed(GtkEditable *, gpointer data)
 {
     render_figlet(static_cast<ExampleInstance *>(data));
@@ -342,7 +413,7 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                          gpointer *instance_data, GError **)
 {
     auto *instance = new ExampleInstance {host, window, nullptr, nullptr,
-                                          nullptr, private_mode};
+                                          nullptr, nullptr, private_mode};
 
     /* The pane sits on top, always: a vertical paned owns the split so the
      * divider can be dragged but never removed. */
@@ -383,6 +454,31 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     gtk_box_pack_start(GTK_BOX(body), scroll, TRUE, TRUE, 0);
     g_signal_connect(instance->entry, "changed",
                      G_CALLBACK(on_entry_changed), instance);
+
+    /* The pane commands as buttons — the same pyfiglet calls the loader
+     * exports as `fig`, `figfont`, `figfonts` and `figinfo`. */
+    GtkWidget *figactions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *render = gtk_button_new_with_label("Render");
+    GtkWidget *fonts  = gtk_button_new_with_label("Fonts");
+    GtkWidget *info   = gtk_button_new_with_label("Font info");
+    GtkWidget *mirror = gtk_button_new_with_label("Mirror");
+    GtkWidget *flip   = gtk_button_new_with_label("Flip");
+    instance->font_entry = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(instance->font_entry), "font");
+    gtk_widget_set_size_request(instance->font_entry, 110, -1);
+    gtk_box_pack_start(GTK_BOX(figactions), render, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(figactions), instance->font_entry,
+                       FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(figactions), fonts, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(figactions), info, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(figactions), mirror, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(figactions), flip, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(body), figactions, FALSE, FALSE, 0);
+    g_signal_connect(render, "clicked", G_CALLBACK(on_fig_render), instance);
+    g_signal_connect(fonts, "clicked", G_CALLBACK(on_fig_fonts), instance);
+    g_signal_connect(info, "clicked", G_CALLBACK(on_fig_info), instance);
+    g_signal_connect(mirror, "clicked", G_CALLBACK(on_fig_mirror), instance);
+    g_signal_connect(flip, "clicked", G_CALLBACK(on_fig_flip), instance);
     render_figlet(instance);
 
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
