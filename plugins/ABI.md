@@ -1,0 +1,161 @@
+# The Native Window ABI, explained through `native-example`
+
+`native-example.cpp` + `example.bash` are the reference implementation of
+the native plugin ABI (`terminal9-native-plugin.h`). The module is a
+working pyfiglet window: a real Terminal9 pane on top, an app widget
+under it, and every widget action mirrored as a pane command. This
+document explains what each part of the ABI *is for* in general terms,
+using the example as the concrete walk-through. It is the prose companion
+to the header (the contract) and abi.html (the tutorial).
+
+## What a native window plugin is
+
+A native plugin is a shared object exporting
+`terminal9_native_plugin_init_v1`. When a window is launched with
+`TERMINAL9_WINDOW_PLUGIN=<id>`, Terminal9 creates its chrome — titlebar,
+menu bar, window lifecycle, pane broker — and then hands the entire
+content area to the module: the ordinary terminal UI is *not* created.
+The module returns one root widget and the host packs it.
+
+The descriptor (`Terminal9NativePluginV1`, section 9 of the example) is
+how the host discovers the module: an `id` (path-safe, unique), a `name`
+(used for the window title and log lines), and two callbacks —
+`create_window_widget` and `destroy_window_widget`. The entry point
+checks the host's ABI version and `struct_size` before handing the
+descriptor back; `struct_size` is the append-only extension mechanism —
+fields a host doesn't know about are simply absent, and plugins must
+likewise guard optional host fields (see Context menu below).
+
+## Host API (section 2)
+
+Everything the plugin needs from Terminal9 arrives as function pointers
+on `Terminal9NativeHostV1`: `set_window_title`, `close_window`,
+`add_menu`, `add_accelerator`, `get_plugin_data_dir`, `show_message`,
+`populate_context_menu`. Direction is one-way: the plugin *calls into*
+the host; the host calls the plugin only through the descriptor
+callbacks. There is no global state to poke, and nothing in the plugin
+reaches into Terminal9 internals.
+
+One subtlety worth knowing: the host sets the window title from the
+descriptor `name` *after* `create_window_widget` returns — so the
+canonical way to title a plugin window is the descriptor, not
+`set_window_title` (which remains for later retitling).
+
+## The required terminal section (section 3)
+
+A window plugin that embeds a terminal must build the pane the way
+Terminal9 itself does — same palette, same environment, same spawn path.
+The example puts a `VteTerminal` on top, always, inside a vertical
+`GtkPaned` (the user can drag the divider; the pane starts at 12 rows
+via a one-shot `size-allocate` handler that disconnects itself).
+
+The pane contract has three parts:
+
+1. **Environment.** A plugin pane must receive the same variables a
+   regular pane gets: `TERM9_OWNER` (the owning window's pid),
+   `TERMINAL9_PANE_HANDOFF`, `TERMINAL9_HISTORY_BIN`, `TERMINAL9_BIN`,
+   `TERMINAL9_RESOURCE_ROOT`, `TERMINAL9_SOURCE_ROOT`,
+   `TERMINAL9_LAUNCHER`, `TERMINAL9_RAM_LAUNCHER`. Skip them and pane
+   tools break — `/usr/bin/9help` runs `set -u` and crashes on the
+   unbound variable; that bug is why the contract is spelled out.
+2. **Broker lease.** When the network broker is installed, the pane
+   spawns through it: the module pipes a lease fd (fd 3) into
+   `vte_terminal_spawn_with_fds_async`, and the broker releases the
+   pane's lease when the pane dies — which is what makes gated
+   networking work inside plugin windows. Without the broker socket,
+   spawn a plain shell.
+3. **Lifecycle.** `child-exited` → `host->close_window` — `exit` in the
+   pane closes the window, matching every other Terminal9 window.
+
+Private panes propagate too: `TERMINAL9_PANE_PRIVATE` set on the spawning
+pane switches the VTE to the private palette and the loader side can
+react to it (9notepad skips its scratch autosave).
+
+## Context menus (section 4)
+
+`populate_context_menu` is an *optional* host field — present only when
+`struct_size` covers it. The example checks the size before registering;
+on an older host the menu items are simply absent. That is the general
+rule for every append-only addition: feature, not fallback.
+
+## Keyboard shortcuts — REQUIRED (section 5)
+
+The host deliberately skips *all* of its shortcuts on takeover windows —
+nothing works in a plugin window, not even quit, until the module wires
+the bindings itself. Two details make this non-obvious:
+
+- Connect `key-press-event` on **the returned root widget** — it sits in
+  the child→toplevel propagation path — **and on every `VteTerminal`**
+  you embed. The VTE's class handler consumes accelerator-looking keys
+  before they bubble, so a root-only handler sees Ctrl and Shift but
+  never the `q`. `key-press-event` is RUN_LAST, so a handler connected
+  on the VTE runs *before* VTE's own processing.
+- Don't hardcode keyvals. `t9_shortcut_for_event()` in the shipped
+  `terminal9-window-controls.h` maps an event to a `T9_SC_*` action
+  using the same defaults and the same `shortcuts.conf` overrides as
+  the host, so a user who rebinds quit gets their binding in your
+  window too. Route actions internally: quit/close-pane →
+  `host->close_window`, new-window → spawn a sibling, clipboard → VTE,
+  zoom → font scale, F11 → fullscreen.
+
+## The app widget (section 6)
+
+Everything below the pane is the plugin's own content. The example's is
+a pyfiglet surface: a text entry, a monospace read-only `GtkTextView`,
+and an action row (Render, font combo, size combo, Copy, Save, Mirror,
+Flip). Two habits are worth copying:
+
+- **Never block the UI thread.** Renders run through `g_spawn` +
+  `GIOChannel` watches; output streams into the view as it arrives.
+- **Flags are state, not one-shots.** Mirror/Flip are toggles kept on
+  the instance and composed into every render — changing the font must
+  not silently reset them, and vice versa.
+
+## The control socket (section 6.5)
+
+Every widget action must be a pane command. The module listens on a
+per-window unix socket (`$XDG_RUNTIME_DIR/terminal9/example-<pid>.sock`,
+mode 0600), stamps its path into the pane environment as
+`EXAMPLE_SOCKET`, and runs one command per connection through a single
+`dispatch()` shared by buttons, menus, and socket clients. The loader's
+`9py` is a ~15-line python bridge; `9py render hello` drives the widget
+exactly as clicking Render does — same code path, a one-line reply.
+
+## The loader half (`example.bash`)
+
+The `.so` is only half a plugin. The `.bash` loader is sourced into
+every pane and provides the text-command surface:
+
+- **Imported tool commands** — `fig`, `figfont`, `figfonts`, `figinfo`
+  wrap pyfiglet thinly, probe with `command -v`, and degrade politely.
+- **Window mirroring** — gated on `EXAMPLE_SOCKET`, those same commands
+  also fill the widget's fields: render text lands in the entry, the
+  font in the font combo. In an ordinary pane they stay pure commands.
+- **9help** — two mechanisms, both demonstrated: ship a `<name>.9help`
+  fragment next to the loader for commands that exist in *every* pane,
+  and gate a `TERMINAL9_9HELP_SECTIONS` function append on the window
+  env marker for commands that only exist inside your window.
+
+## Sections 7–8: create / destroy
+
+`create_window_widget` builds the widget tree, spawns the pane, opens
+the socket, and returns the root. Everything the module allocates is
+hung on `instance_data` — a plain struct the host hands back to
+`destroy_window_widget`, which must leave the host untouched: kill the
+socket service, unlink the socket file, free state. The host owns the
+widget tree's destruction; the plugin owns only what it allocated.
+
+## Packaging
+
+A shippable plugin is: the `.so`, the `.bash` loader, the `.9help`
+fragment, plus whatever manifests the package manager needs
+(`files.list`, `seeds.list`, stale-loader cleanup, `plugin-packages`
+mapping). The deb installs the loader into the user plugin dir and the
+`.so` beside it; `postinst`/`postrm` keep registration in sync.
+
+## Reading order for the example
+
+Read `native-example.cpp` top to bottom — the banner comments number the
+sections to match this document and abi.html. Then read `example.bash`;
+its file header documents the loader sourcing contract and each section
+explains which ABI rule it demonstrates.
