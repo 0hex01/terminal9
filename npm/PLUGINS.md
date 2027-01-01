@@ -29,7 +29,7 @@ as their pane. Do not install plugins from untrusted sources. The separate
 <pre>
 +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 </pre>
 </div>
 

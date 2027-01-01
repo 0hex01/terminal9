@@ -81,7 +81,7 @@ the original window is left open unless the new window reports ready.
 <pre>
 +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 </pre>
 </div>
 
