@@ -25,6 +25,6 @@ Plugins are trusted shell code and run with the same permissions and isolation
 as their pane. Do not install plugins from untrusted sources. The separate
 `9vm` guest does not load host Terminal9 plugins.
 
-  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
- +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
+  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
