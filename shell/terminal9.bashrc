@@ -67,7 +67,9 @@ unset _c
 
 # The bundled `example` reference plugin is intentionally NOT installed:
 # plugins arrive only through the two gated paths — `plugin <loader>`
-# (sudo -v) or apt. To try it: `plugin /usr/share/terminal9/example/example.bash`.
+# (sudo -v) or apt — and even then only load when their name is typed
+# in a pane (`example`, `9eval`, ... — convention in ABI.md). To try
+# it: `plugin /usr/share/terminal9/example/example.bash`, then `example`.
 
 9signed-on()     { command "$_terminal9_libexec/9signed-on" "$@"; }
 9signed-off()    { command "$_terminal9_libexec/9signed-off" "$@"; }

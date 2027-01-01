@@ -56,6 +56,16 @@ extern "C" {
  * payload that ships dormant stays inert until the user installs it
  * through `plugin`.
  *
+ * Installed is not loaded: sourcing a loader only DEFINES commands.
+ * The plugin's own name, typed bare in a pane, is the activator — it
+ * registers the plugin's TERMINAL9_9HELP_SECTIONS entries (which is
+ * what appends its commands to `9help`), ensures the shared 9help()
+ * wrapper exists, and flips _<name>_loaded. Other commands refuse with
+ * "Run <name> first to load the plugin in this pane." until then.
+ * Plugins without a load command append their help section when the
+ * plugin is run instead. A plugin window's own pane counts as loaded —
+ * its socket marker being exported was the activation.
+ *
  * /usr/share/terminal9/example/ is the reference dormant payload: the
  * terminal9 deb stages the loader, the .9help fragment AND the .so
  * there — outside every scanned dir — so a fresh install has no

@@ -159,10 +159,24 @@ it — the loader's launch command finds it there.
 - **Window mirroring** — gated on `EXAMPLE_SOCKET`, those same commands
   also fill the widget's fields: render text lands in the entry, the
   font in the font combo. In an ordinary pane they stay pure commands.
-- **9help** — two mechanisms, both demonstrated: ship a `<name>.9help`
-  fragment next to the loader for commands that exist in *every* pane,
-  and gate a `TERMINAL9_9HELP_SECTIONS` function append on the window
-  env marker for commands that only exist inside your window.
+- **Name-typed loading** — sourcing a loader only *defines* commands;
+  the plugin's own name, typed bare, is the activator (`example`,
+  `9eval`, `9lab` — same pattern in every conforming loader): it
+  registers the plugin's `9help` section(s), ensures the shared
+  `9help()` wrapper exists, flips `_<name>_loaded`, and prints a
+  "loaded" line. Every other command calls `_<name>_require` first and
+  refuses with `Run <name> first to load the plugin in this pane.`
+  until activated — plugins must not wedge their commands into a pane
+  that never asked for them. A plugin window's own pane is already
+  activated (its socket marker being set *was* the activation).
+- **9help** — a plugin's commands may only appear in `9help` output
+  once the plugin is loaded, or — for plugins with no load command —
+  once the plugin is run. Two append mechanisms, both demonstrated:
+  ship a `<name>.9help` fragment next to the loader (the binary globs
+  it) only for commands valid in *every* pane unconditionally, and
+  append a section function to `TERMINAL9_9HELP_SECTIONS` for the
+  gated case — on the name-typed activation for ordinary panes, on the
+  window env marker (`EXAMPLE_SOCKET`) for window-only commands.
   **Since 3.9.39 `9*` commands are shell functions/`terminal9`
   subcommands, not PATH binaries** — a loader's `9help()` wrapper must
   invoke `command terminal9 9help "$@"` (the old `command 9help`

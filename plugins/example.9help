@@ -1,4 +1,6 @@
  EXAMPLE PLUGIN — figlet text commands (defined by plugins/example.bash)
+   example               load the plugin in this pane (this section only
+                         appears in 9help after it runs)
    9pyfiglet             open the example GUI window — its pane adds 9py
                          widget commands (see the 9PY section there)
    fig <text>            render text as ASCII art — every pyfiglet flag passes through:

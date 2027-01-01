@@ -12,10 +12,13 @@
   Convention: plugins arrive only through the two gated paths — apt or
   `plugin` — so opt in with
   `plugin /usr/share/terminal9/example/example.bash` (sudo-gated like
-  every plugin install). Once installed it behaves like any plugin:
-  fig/9pyfiglet in every pane, 9py inside its windows; the loader's own
-  `9pyfiglet` spawns the window. Older packages' copies are dropped by
-  the postinst.
+  every plugin install). Convention: installed is not loaded — a
+  plugin's own name typed bare is the activator (`example`, `9eval`,
+  `9lab`): it registers the plugin's 9help sections and flips its
+  loaded flag; other commands refuse with "Run <name> first" until
+  then. 9py inside its windows (a window's pane counts as loaded);
+  the loader's `9pyfiglet` spawns the window. Older packages' copies
+  are dropped by the postinst.
 - `9passwordx status` (also `-status`/`--status`) reports whether the
   credential window is armed, how much time is left, and whether the
   sudo ticket is still live or has lapsed to a prompt.
