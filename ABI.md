@@ -135,6 +135,10 @@ every pane and provides the text-command surface:
   fragment next to the loader for commands that exist in *every* pane,
   and gate a `TERMINAL9_9HELP_SECTIONS` function append on the window
   env marker for commands that only exist inside your window.
+  **Since 3.9.39 `9*` commands are shell functions/`terminal9`
+  subcommands, not PATH binaries** — a loader's `9help()` wrapper must
+  invoke `command terminal9 9help "$@"` (the old `command 9help`
+  resolves nothing outside a pane and fails).
 - **Window launch** — the loader also owns starting plugin windows:
   locate the `.so` (user plugins dir first, a build/source dir as
   fallback), then exec a new terminal9 with
