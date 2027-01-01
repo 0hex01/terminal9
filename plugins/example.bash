@@ -48,6 +48,42 @@ figinfo() {
 }
 
 # ---------------------------------------------------------------------------
+# Widget commands — every action in the example window's widget is also a
+# pane command. The window listens on a unix socket (path exported to the
+# pane as EXAMPLE_SOCKET); `9ex` forwards one command per connection, so
+# `9ex render hello`, `9ex close`, ... drive the widget from the shell.
+# ---------------------------------------------------------------------------
+
+_example_rpc() {
+    [[ -n ${EXAMPLE_SOCKET:-} ]] || {
+        printf '9ex: not inside an example window (EXAMPLE_SOCKET unset).\n' >&2
+        return 1
+    }
+    python3 - "$EXAMPLE_SOCKET" "$*" <<'PYEOF'
+import socket, sys
+sock_path, cmd = sys.argv[1], sys.argv[2]
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sock_path)
+s.sendall(cmd.encode() + b"\n")
+reply = s.recv(8192).decode(errors="replace").rstrip("\n")
+s.close()
+print(reply)
+PYEOF
+}
+
+9ex() {
+    # usage: 9ex <action> [args] — drive the example window's widget
+    if [[ $# -eq 0 || ${1-} == help || ${1-} == --help || ${1-} == -h ]]; then
+        _example_rpc help 2>/dev/null || cat <<'HELP'
+ 9ex commands (mirror the example window's widget actions):
+   message  render [text]  fonts  info [font]  mirror  flip  close
+HELP
+        return
+    fi
+    _example_rpc "$*"
+}
+
+# ---------------------------------------------------------------------------
 # 9help — append a section to the pane's built-in help.
 #
 # Terminal9's `9help` script cats every `*.9help` file sitting next to the

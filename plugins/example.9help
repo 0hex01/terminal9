@@ -16,3 +16,7 @@
           smscript smshadow smslant term 3-d 5lineoblique chunky cyberlarge
           doom epic isometric1 poison rounded starwars
           (`figfonts` prints all 425 installed fonts)
+
+   9ex <action>          inside an example window's pane: drive the widget
+                         message  render [text]  fonts  info [font]
+                         mirror  flip  close        (9ex help lists them)

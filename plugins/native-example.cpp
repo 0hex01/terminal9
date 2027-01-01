@@ -24,6 +24,9 @@
 #include "terminal9-native-plugin.h"
 #include "terminal9-window-controls.h"
 #include <vte/vte.h>
+#include <gio/gunixsocketaddress.h>
+#include <glib/gstdio.h>
+#include <string>
 #include <fcntl.h>
 #include <unistd.h>
 #include <initializer_list>
@@ -42,6 +45,9 @@ struct ExampleInstance {
     GtkWidget *vte;
     GtkWidget *font_entry;
     gboolean private_mode;
+    gchar *socket_path;
+    GSocketService *service;
+    GCancellable *cancellable;
 };
 
 /* Accumulates one pyfiglet render's stdout until the child closes the pipe.
@@ -111,6 +117,9 @@ void set_vte_palette(ExampleInstance *instance)
 void spawn_pane(ExampleInstance *instance)
 {
     gchar **envv = g_get_environ();
+    if (instance->socket_path)
+        envv = g_environ_setenv(envv, "EXAMPLE_SOCKET",
+                                instance->socket_path, TRUE);
     {
         char self_id[32];
         g_snprintf(self_id, sizeof self_id, "%ld", (long)getpid());
@@ -544,6 +553,96 @@ void on_entry_changed(GtkEditable *, gpointer data)
     render_figlet(static_cast<ExampleInstance *>(data));
 }
 
+// ---------------------------------------------------------------- 6.5 ---
+// CONTROL SOCKET — every widget action is also a pane command. The
+// widget listens on a per-window unix socket ($EXAMPLE_SOCKET is stamped
+// into the pane env by spawn_pane) and runs the same dispatch the
+// buttons and menu items use. One command per connection; the loader's
+// `9ex` sends them.
+// ------------------------------------------------------------------------
+
+/* The single command surface — buttons, menus and `9ex` all land here.
+ * Returns a reply string for socket callers; UI callers ignore it. */
+std::string dispatch(ExampleInstance *instance, const std::string &cmd)
+{
+    const std::string word = cmd.substr(0, cmd.find(' '));
+    const std::string rest =
+        cmd.size() > word.size() ? cmd.substr(word.size() + 1) : "";
+    if (word == "help")
+        return "9ex commands: message|render|fonts|info [font]|"
+               "mirror|flip|close";
+    if (word == "message") {
+        show_message(nullptr, instance);
+        return "shown";
+    }
+    if (word == "close") {
+        /* Reply must reach the pane before teardown — close on idle. */
+        g_idle_add(+[](gpointer d) -> gboolean {
+            auto *i = static_cast<ExampleInstance *>(d);
+            i->host->close_window(i->window);
+            return G_SOURCE_REMOVE;
+        }, instance);
+        return "closing";
+    }
+    if (word == "render") {
+        if (!rest.empty())
+            gtk_entry_set_text(GTK_ENTRY(instance->entry), rest.c_str());
+        render_figlet(instance);
+        return "rendered";
+    }
+    if (word == "fonts") { on_fig_fonts(nullptr, instance); return "listed"; }
+    if (word == "info") {
+        if (!rest.empty())
+            gtk_entry_set_text(GTK_ENTRY(gtk_bin_get_child(
+                    GTK_BIN(instance->font_entry))), rest.c_str());
+        on_fig_info(nullptr, instance);
+        return "info requested";
+    }
+    if (word == "mirror") { on_fig_mirror(nullptr, instance); return "mirrored"; }
+    if (word == "flip")   { on_fig_flip(nullptr, instance);  return "flipped"; }
+    return "unknown command: " + cmd;
+}
+
+gboolean on_socket_incoming(GSocketService *, GSocketConnection *conn,
+                            GObject *, gpointer data)
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    GInputStream *in = g_io_stream_get_input_stream(G_IO_STREAM(conn));
+    GOutputStream *out = g_io_stream_get_output_stream(G_IO_STREAM(conn));
+    char buf[4096];
+    gssize n = g_input_stream_read(in, buf, sizeof buf - 1,
+                                   instance->cancellable, nullptr);
+    if (n > 0) {
+        buf[n] = 0;
+        std::string reply = dispatch(instance, g_strchomp(buf)) + "\n";
+        g_output_stream_write(out, reply.data(), reply.size(),
+                              instance->cancellable, nullptr);
+    }
+    return FALSE;   // one command per connection
+}
+
+void start_socket(ExampleInstance *instance)
+{
+    const gchar *run = g_get_user_runtime_dir();
+    g_autofree gchar *dir = g_build_filename(
+        run && *run ? run : "/tmp", "terminal9", nullptr);
+    g_mkdir_with_parents(dir, 0700);
+    instance->socket_path = g_strdup_printf("%s/example-%ld.sock", dir,
+                                            (long)getpid());
+    instance->cancellable = g_cancellable_new();
+    instance->service = g_socket_service_new();
+    g_autoptr(GSocketAddress) addr = G_SOCKET_ADDRESS(
+        g_unix_socket_address_new(instance->socket_path));
+    GError *error = nullptr;
+    g_socket_listener_add_address(G_SOCKET_LISTENER(instance->service),
+        addr, G_SOCKET_TYPE_STREAM, G_SOCKET_PROTOCOL_DEFAULT,
+        nullptr, nullptr, &error);
+    if (error) { g_clear_error(&error); return; }
+    g_signal_connect(instance->service, "incoming",
+                     G_CALLBACK(on_socket_incoming), instance);
+    g_chmod(instance->socket_path, 0600);
+}
+
 // ------------------------------------------------------------------ 7 ---
 // CREATE — create_window_widget: build the content widget for the host
 // window. Return it and stash state in *instance_data; NULL + GError
@@ -554,7 +653,8 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
                          gpointer *instance_data, GError **)
 {
     auto *instance = new ExampleInstance {host, window, nullptr, nullptr,
-                                          nullptr, nullptr, private_mode};
+                                          nullptr, nullptr, private_mode,
+                                          nullptr, nullptr, nullptr};
 
     /* The pane sits on top, always: a vertical paned owns the split so the
      * divider can be dragged but never removed. */
@@ -655,6 +755,7 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
      * accelerator-looking keys before they can bubble to the root. */
     g_signal_connect(instance->vte, "key-press-event",
                      G_CALLBACK(on_root_key), instance);
+    start_socket(instance);
     spawn_pane(instance);
     *instance_data = instance;
     return root;
@@ -666,7 +767,19 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
 // ------------------------------------------------------------------------
 void destroy_window(GtkWidget *, gpointer data)
 {
-    delete static_cast<ExampleInstance *>(data);
+    auto *instance = static_cast<ExampleInstance *>(data);
+    if (instance->cancellable) {
+        g_cancellable_cancel(instance->cancellable);
+        g_object_unref(instance->cancellable);
+    }
+    if (instance->service)
+        g_socket_service_stop(instance->service),
+        g_object_unref(instance->service);
+    if (instance->socket_path) {
+        g_unlink(instance->socket_path);
+        g_free(instance->socket_path);
+    }
+    delete instance;
 }
 
 // ------------------------------------------------------------------ 9 ---
