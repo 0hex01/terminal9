@@ -160,6 +160,23 @@ before `files.list` entries are (re)installed. Upgrade scope keeps
 replaced. Author the manifest to cover every file the plugin ever
 drops, including renamed historical names (`glob` entries).
 
+**Removal convention.** `delete plugins` runs the same
+`<loader>.manifest` machinery at **full scope**: after confirming the
+exact path list with the user it removes every registered
+`file`/`dir`/`glob` plus the `data`/`homefile` entries upgrade scope
+deliberately keeps — a delete means the plugin and its state are gone.
+Root-owned artifacts a package postinst left behind are listed, then
+retried through `sudo`. The loader and its manifest are removed last,
+the pane's loaded/seen registries are pruned (so `list plugins`
+converges and a reinstall auto-loads rather than being skipped by the
+watch), and when the loader came from a deb the owning
+`/usr/lib/terminal9-plugins/<pkg>` package is offered for
+`apt-get purge` — the apt equivalent of the same removal. A loader
+without a manifest removes only itself; system/project copies are never
+touched. The lifecycle is symmetric: install = wipe at upgrade scope +
+lay down new, delete = wipe at full scope + drop loader/manifest +
+purge package.
+
 Two details the install path does not cover: `plugin` copies only the
 `.bash` (+ `.manifest` sidecar), so a dormant-shipped fragment is
 surfaced by the loader itself through `TERMINAL9_9HELP_SECTIONS` (the

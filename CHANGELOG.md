@@ -26,6 +26,11 @@
   strays no manifest registered (a stale `native-example-test.so` in
   the user dir out-sorted and shadowed the shipped `.so`). `plugin`
   installs the manifest sidecar too; the example payload ships one.
+- Removal convention documented: `delete plugins` runs the same
+  manifest at full scope — file/dir/glob plus the data/homefile state
+  upgrade scope preserves — after confirming the printed path list,
+  then removes loader + manifest and offers to purge the owning apt
+  package. Install wipes at upgrade scope; delete at full scope.
 - `9passwordx status` (also `-status`/`--status`) reports whether the
   credential window is armed, how much time is left, and whether the
   sudo ticket is still live or has lapsed to a prompt.

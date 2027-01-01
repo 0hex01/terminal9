@@ -85,6 +85,12 @@ extern "C" {
  * manifest ever registered — a stale .so shadowing the new build is
  * the bug this prevents). Manifests should glob every filename the
  * plugin has ever dropped; user data (data/homefile entries) survives.
+ *
+ * Removal: `delete plugins` runs the same manifest at full scope —
+ * file/dir/glob AND data/homefile — after the user confirms the
+ * printed path list, then removes loader + manifest and offers to
+ * purge the owning apt package. Install wipes at upgrade scope;
+ * delete wipes at full scope. Same manifest, two scopes.
  */
 
 /* ---- Keyboard shortcuts in plugin windows — REQUIRED ----

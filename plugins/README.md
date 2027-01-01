@@ -48,13 +48,19 @@ apt install still falls back to the plain file copy. `list plugins`
 shows plugins loaded in the current pane. `adopt plugins` converts plugins
 installed by file on older releases into apt-managed packages.
 `delete plugins` presents
-persistent user plugins for selection and confirmation. It removes the
-selected launcher and any sidecar files, directories, or native-plugin data
-declared in its `<launcher>.manifest`; a launcher without a manifest removes
-only itself. Manifests use the `terminal9-plugin-cleanup-v1` format with safe,
-relative `file`/`dir` entries and plugin IDs for `data` entries. Project or
-system copies are not removed. Definitions already loaded in the current pane
-remain until that pane closes; native modules unload when Terminal9 restarts.
+persistent user plugins for selection and confirmation, printing the exact
+paths first. It runs the selected launcher's `<launcher>.manifest` at full
+scope — `file`/`dir`/`glob`/`homefile`/`data` entries all go, including the
+user state that install/upgrade scope preserves — then removes the launcher
+and manifest themselves. A launcher without a manifest removes only itself.
+When the launcher came from a deb, the owning apt package is offered for
+purge as well. Manifests use the `terminal9-plugin-cleanup-v1` format with
+safe, relative `file`/`dir` entries and plugin IDs for `data` entries —
+the same manifest install/upgrade uses, just at the wider scope (see
+`ABI.md`, "Wipe-before-install convention" / "Removal convention").
+Project or system copies are not removed. Definitions already loaded in the
+current pane remain until that pane closes; native modules unload when
+Terminal9 restarts.
 
 The plugin's installer must write its cleanup manifest next to the installed
 launcher. `plugin` copies the `.bash` and, when the source ships a sibling

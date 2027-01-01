@@ -300,6 +300,13 @@ _terminal9_plugin_safe_homepath() {
     return 0
 }
 
+# delete plugins — removal half of the manifest convention (ABI.md,
+# "Removal convention"): same <loader>.manifest as install/upgrade, run
+# at FULL scope — file/dir/glob plus the data/homefile entries upgrade
+# scope preserves — after the user confirms the printed path list.
+# Loader + manifest go last, the pane registries are pruned, and the
+# owning apt package is offered for purge. Install wipes at upgrade
+# scope; delete wipes at full scope — same manifest, two scopes.
 delete() {
     local persistent_dir=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugins
     local data_root=${XDG_CONFIG_HOME:-$HOME/.config}/terminal9/plugin-data
@@ -560,8 +567,10 @@ delete() {
         [yY]|[yY][eE][sS]) ;;
         *) printf 'Plugin deletion cancelled.\n'; return 1 ;;
     esac
-    # Package postinsts can leave root-owned artifacts inside the plugin
-    # dir (e.g. fetched runtimes); collect failures and retry with sudo.
+    # Full-scope wipe: file/dir/glob/homefile/data all go — including the
+    # user state install/upgrade deliberately preserves. Package postinsts
+    # can leave root-owned artifacts inside the plugin dir (e.g. fetched
+    # runtimes); collect failures and retry with sudo.
     local -a failed_paths=()
     for file in "${bundle_files[@]}"; do
         path=$persistent_dir/$file
