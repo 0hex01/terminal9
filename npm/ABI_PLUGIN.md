@@ -440,10 +440,4 @@ See [Kodachi setup](VM.md#kodachi-xfce).
   modules are skipped. Returning `nullptr` from the entry point is the
   sanctioned way to refuse an unexpected host.
 
-```text
 © Michael McClure
-
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-```

@@ -6,10 +6,4 @@
 
 <!-- How was it tested? Checklist for reviewers. -->
 
-```text
 © Michael McClure
-
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-```

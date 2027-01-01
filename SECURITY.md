@@ -193,10 +193,4 @@ This is process and filesystem isolation, not a virtual machine or a CPU
 or process-count quota. It shares the host kernel. Do not type host credentials
 into the sandbox shell or paste files or secrets you intend to keep outside it.
 
-```text
 © Michael McClure
-
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-```

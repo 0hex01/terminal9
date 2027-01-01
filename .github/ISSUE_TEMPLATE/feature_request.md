@@ -10,10 +10,4 @@ labels: enhancement
 
 **Alternatives considered:**
 
-```text
 © Michael McClure
-
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-```

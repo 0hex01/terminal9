@@ -9,10 +9,4 @@ personal attacks, and discrimination are not tolerated in any project space.
 Report conduct issues privately to Michael McClure
 <0hex01@primarymail.org>.
 
-```text
 © Michael McClure
-
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-```
