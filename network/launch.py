@@ -640,9 +640,7 @@ def sandbox_command(mode, ui, workspace=None):
         args.extend(["--ro-bind-try", LIB+"/pane-command", "/commands/"+name])
     args.extend(["--ro-bind-try", LIB+"/9install", "/commands/9install"])
     args.extend(["--ro-bind-try", LIB+"/9apt", "/commands/9apt"])
-    args.extend(["--ro-bind-try", "/usr/local/bin/terminal9-networkctl",
-                 "/commands/terminal9-networkctl"])
-    args.extend(["--ro-bind-try", "/usr/bin/terminal9-networkctl",
+    args.extend(["--ro-bind-try", "/usr/libexec/terminal9/terminal9-networkctl",
                  "/commands/terminal9-networkctl"])
     args.extend(["--ro-bind-try", LIB+"/terminal9-block", "/commands/terminal9"])
     # Plugin support: bind the user's persistent plugin directory read-only

@@ -37,7 +37,9 @@
 #include <stdio.h>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <vector>
 #include "history_store.hpp"
 #include "plugins/terminal9-native-plugin.h"
@@ -4357,6 +4359,149 @@ static int pane_command_main(int argc, char **argv)
     return pane_command_run(argv[1], argc == 3 ? argv[2] : "");
 }
 
+// ------------------------------------------------- terminal9 networkctl
+// C++ port of network/terminal9-networkctl: forward a mode action to the
+// pane's broker over its SEQPACKET mode socket. Privileged actions
+// (enable/disable) re-exec under sudo with the socket path passed
+// through env(1); the privileged copy requires "confirm" on stdin so an
+// unrelated sudo invocation can't flip the gate.
+
+static gboolean t9_in_userns(void)
+{
+    gchar *text = nullptr;
+    if (!g_file_get_contents("/proc/self/uid_map", &text, nullptr, nullptr))
+        return FALSE;
+    gchar **f = g_strsplit(g_strstrip(text), " ", -1);
+    gboolean identity = f[0] && f[1] && f[2] &&
+        !strcmp(f[0], "0") && !strcmp(f[1], "0") &&
+        !strcmp(f[2], "4294967295");
+    g_strfreev(f);
+    g_free(text);
+    return !identity;
+}
+
+// Re-exec `terminal9 networkctl <action>` under sudo. prompt == nullptr
+// runs the silent -n probe (cached credentials); otherwise sudo prompts
+// on the pane's tty. The child's stdin gets "confirm\n" so the root copy
+// can tell a real re-exec from an unrelated sudo invocation.
+static gint t9_sudo_reexec(const char *sock_env, const char *self,
+                           const char *action, const char *prompt)
+{
+    gchar *argv_sudo[10];
+    gint i = 0;
+    argv_sudo[i++] = (gchar *)"/usr/bin/sudo";
+    if (prompt) {
+        argv_sudo[i++] = (gchar *)"-p";
+        argv_sudo[i++] = (gchar *)prompt;
+    } else {
+        argv_sudo[i++] = (gchar *)"-n";
+    }
+    argv_sudo[i++] = (gchar *)"--";
+    argv_sudo[i++] = (gchar *)"/usr/bin/env";
+    argv_sudo[i++] = (gchar *)sock_env;
+    argv_sudo[i++] = (gchar *)(self ? self : "/usr/bin/terminal9");
+    argv_sudo[i++] = (gchar *)"networkctl";
+    argv_sudo[i++] = (gchar *)action;
+    argv_sudo[i] = nullptr;
+    GPid pid = 0;
+    gint in_fd = -1;
+    GError *error = nullptr;
+    GSpawnFlags flags = prompt
+        ? G_SPAWN_DEFAULT
+        : (GSpawnFlags)(G_SPAWN_STDOUT_TO_DEV_NULL |
+                        G_SPAWN_STDERR_TO_DEV_NULL);
+    if (!g_spawn_async_with_pipes(nullptr, argv_sudo, nullptr, flags,
+            nullptr, nullptr, &pid, &in_fd, nullptr, nullptr, &error)) {
+        g_clear_error(&error);
+        return -1;
+    }
+    if (write(in_fd, "confirm\n", 8) < 0) { /* child reads what it gets */ }
+    close(in_fd);
+    gint status = 0;
+    waitpid(pid, &status, 0);
+    g_spawn_close_pid(pid);
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+static int t9_networkctl_main(int argc, char **argv)
+{
+    if (argc == 2 && (!strcmp(argv[1], "-V") ||
+                      !strcmp(argv[1], "--version"))) {
+        g_print("terminal9-networkctl (Terminal9 %s)\n", TERMINAL9_VERSION);
+        return 0;
+    }
+    const char *action = argc == 2 ? argv[1] : "";
+    if (argc != 2 || (strcmp(action, "disable") && strcmp(action, "enable") &&
+                      strcmp(action, "status") && strcmp(action, "posture"))) {
+        g_printerr("Usage: terminal9-networkctl "
+                   "{disable|enable|status|posture}\n");
+        return 1;
+    }
+    const char *path = g_getenv("TERMINAL9_MODE_SOCK");
+    if (!path || !*path) {
+        g_printerr("No active Terminal9 broker for this pane.\n");
+        return 1;
+    }
+
+    GSocket *s = g_socket_new(G_SOCKET_FAMILY_UNIX, G_SOCKET_TYPE_SEQPACKET,
+                              G_SOCKET_PROTOCOL_DEFAULT, nullptr);
+    GSocketAddress *addr = g_unix_socket_address_new(path);
+    if (!s || !addr || !g_socket_connect(s, addr, nullptr, nullptr)) {
+        g_printerr("No active Terminal9 broker for this pane.\n");
+        return 1;
+    }
+    g_socket_set_timeout(s, 5);
+
+    // Trust the broker only if its peer uid is root — or, inside a user
+    // namespace, the overflow uid (host root is unmapped there).
+    struct ucred { pid_t pid; uid_t uid; gid_t gid; } uc = {};
+    socklen_t uclen = sizeof uc;
+    if (getsockopt(g_socket_get_fd(s), SOL_SOCKET, SO_PEERCRED,
+                   &uc, &uclen) != 0)
+        uc.uid = (uid_t)-1;
+    if (uc.uid != 0 && !(uc.uid == 65534 && t9_in_userns())) {
+        g_printerr("Untrusted Terminal9 broker.\n");
+        return 1;
+    }
+
+    gboolean privileged = strcmp(action, "status") && strcmp(action, "posture");
+    gboolean in_sandbox = g_getenv("TERMINAL9_SANDBOX") != nullptr;
+    if (privileged && geteuid() != 0 && !in_sandbox) {
+        // Re-exec under sudo; env_reset strips TERMINAL9_MODE_SOCK, so the
+        // resolved path goes through env(1). The privileged copy proves it
+        // was launched this way by reading "confirm" from stdin.
+        g_autofree gchar *self = g_file_read_link("/proc/self/exe", nullptr);
+        g_autofree gchar *sock_env =
+            g_strdup_printf("TERMINAL9_MODE_SOCK=%s", path);
+        if (t9_sudo_reexec(sock_env, self, action, nullptr) == 0)
+            return 0;                       // cached credentials worked
+        g_autofree gchar *prompt = g_strdup_printf(
+            "Terminal9: %s network approval for this pane "
+            "(sudo password): ", action);
+        gint rc = t9_sudo_reexec(sock_env, self, action, prompt);
+        return rc >= 0 ? rc : 1;
+    }
+    if (privileged && g_getenv("SUDO_USER") && !isatty(STDIN_FILENO)) {
+        char buf[16] = {0};
+        if (!fgets(buf, sizeof buf, stdin) || strcmp(buf, "confirm\n"))
+            return 0;
+    }
+    g_socket_send(s, action, strlen(action), nullptr, nullptr);
+    char result[33] = {0};
+    if (g_socket_receive(s, result, sizeof result - 1,
+                         nullptr, nullptr) <= 0 ||
+        (strcmp(result, "enabled") && strcmp(result, "disabled") &&
+         strcmp(result, "private"))) {
+        g_printerr("The broker did not confirm a mode change.\n");
+        return 1;
+    }
+    if (!strcmp(action, "posture"))
+        g_print("%s\n", result);
+    else
+        g_print("Network approval %s for this pane only.\n", result);
+    return 0;
+}
+
 // ---------------------------------------------------------------- main
 
 int main(int argc, char **argv)
@@ -4373,6 +4518,8 @@ int main(int argc, char **argv)
         return t9ram_main(argc - 1, argv + 1);
     if (argc >= 2 && !strcmp(argv[1], "9gui"))
         return t9gui_main(argc - 1, argv + 1);
+    if (argc >= 2 && !strcmp(argv[1], "networkctl"))
+        return t9_networkctl_main(argc - 1, argv + 1);
     if (argc == 2 && !strcmp(argv[1], "--history-edit-session"))
         return history_store::session(true);
     if (argc == 2 && !strcmp(argv[1], "--version")) {

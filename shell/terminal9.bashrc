@@ -355,11 +355,11 @@ terminal9-networkctl() {
             if (( EUID != 0 )) && [[ ${TERMINAL9_SANDBOX-} != 1 ]]; then
                 /usr/bin/sudo -p "Terminal9: $1 network approval for this pane (sudo password): " -- \
                     env "TERMINAL9_MODE_SOCK=${TERMINAL9_MODE_SOCK-}" \
-                    /usr/local/bin/terminal9-networkctl "$@"
+                    terminal9 networkctl "$@"
                 return $?
             fi ;;
     esac
-    command /usr/local/bin/terminal9-networkctl "$@"
+    command terminal9 networkctl "$@"
 }
 
 ble-attach

@@ -72,7 +72,9 @@ NFQUEUE = $(if $(wildcard /usr/lib/python3/dist-packages/netfilterqueue/_impl$(P
 
 package: network/enter
 	$(MAKE) install DESTDIR="$(CURDIR)/pkg" PREFIX=/usr
-	install -Dm755 network/terminal9-networkctl "$(CURDIR)/pkg/usr/local/bin/terminal9-networkctl"
+	# terminal9-networkctl is a `terminal9 networkctl` subcommand — no
+	# /usr/local/bin copy on PATH anymore.
+	install -Dm755 network/terminal9-networkctl "$(CURDIR)/pkg/usr/libexec/terminal9/terminal9-networkctl"
 	install -Dm755 network/pane-command "$(CURDIR)/pkg/usr/libexec/terminal9-network/pane-command"
 	install -Dm755 network/9install "$(CURDIR)/pkg/usr/libexec/terminal9-network/9install"
 	install -Dm755 network/9apt "$(CURDIR)/pkg/usr/libexec/terminal9-network/9apt"
