@@ -985,6 +985,8 @@
 - Debug output gated behind `TERMINAL9_DEBUG`; turning privacy off requires
   confirmation.
 
+```text
 +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+```

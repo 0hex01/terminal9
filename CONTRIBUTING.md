@@ -35,6 +35,8 @@ Bugs and feature requests: GitHub Issues on this repository. Security
 problems: see SECURITY.md — do not file public issues for undisclosed
 vulnerabilities.
 
+```text
 +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+```

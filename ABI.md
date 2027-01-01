@@ -246,6 +246,8 @@ sections to match this document and abi.html. Then read `example.bash`;
 its file header documents the loader sourcing contract and each section
 explains which ABI rule it demonstrates.
 
+```text
 +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+```
