@@ -77,8 +77,12 @@ through the desktop session bus or other host services can also have persistent
 effects outside the RAM filesystem. Close the RAM window if it cannot start;
 the original window is left open unless the new window reports ready.
 
-  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+<div align="center">
+<pre>
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
++-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+</pre>
+</div>
 
 <span style="color:#eeeeee">cc ihetrsMaj oiT eoo mholrrepit p rls M auy gcsnl inCiyC0silh ch gutpMeanr a x oefrl0pl.ote1re   a.obIethd tshcue Ueictf rMtia.e irle-oowlsitnysnn  p e dboucseycniht  dLoi0he udhtrTleei IdrxwtM c0 h b 1ee</span>
