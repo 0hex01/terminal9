@@ -2,7 +2,24 @@
 set -e
 case "$1" in
   configure)
-    /usr/bin/9signed-status --refresh
+    # Remove commands that lived on PATH before 3.9.39 — dpkg only
+    # unregisters files the old package owned; copies placed by
+    # `make install` or older layouts are untracked leftovers.
+    rm -f /usr/bin/9ram /usr/bin/9paste /usr/bin/9gui \
+      /usr/bin/9history /usr/bin/9help \
+      /usr/bin/9signed-on /usr/bin/9signed-off /usr/bin/9signed-status \
+      /usr/bin/9private /usr/bin/9clear /usr/bin/9sandbox \
+      /usr/bin/9netns /usr/bin/9sandbox-net \
+      /usr/bin/9vm /usr/bin/9vm-gui /usr/bin/9vmopen /usr/bin/9vmdelete \
+      /usr/bin/9vmpause /usr/bin/9pause /usr/bin/vmpause \
+      /usr/bin/9vm-pause /usr/bin/9save /usr/bin/9open /usr/bin/9delete \
+      /usr/bin/9passwordx /usr/bin/9passwordo \
+      /usr/local/bin/terminal9-networkctl \
+      /usr/local/bin/9ram /usr/local/bin/9paste /usr/local/bin/9gui \
+      /usr/local/bin/9history /usr/local/bin/9help \
+      /usr/local/bin/9signed-on /usr/local/bin/9signed-off \
+      /usr/local/bin/9signed-status
+    /usr/libexec/terminal9/9signed-status --refresh
     # Shared sudo timestamp record (timestamp_type=global) for 9passwordx.
     # If the drop-in fails visudo validation, drop it rather than break sudo.
     if [ -f /etc/sudoers.d/terminal9-tickets ]; then
