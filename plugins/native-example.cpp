@@ -48,6 +48,9 @@ struct ExampleInstance {
     gchar *socket_path;
     GSocketService *service;
     GCancellable *cancellable;
+    gboolean mirror_mode;
+    gboolean flip_mode;
+    guint render_timer;
 };
 
 /* Accumulates one pyfiglet render's stdout until the child closes the pipe.
@@ -487,6 +490,44 @@ void load_fonts(ExampleInstance *instance)
     run_figlet(instance, args, "", finish_font_list);
 }
 
+/* The view's real width in monospace columns — pyfiglet defaults to 80
+ * and wraps far too early for the widget. */
+gint figlet_cols(ExampleInstance *instance)
+{
+    PangoLayout *layout =
+        gtk_widget_create_pango_layout(instance->figlet_view, "0");
+    gint cw = 0, ch = 0;
+    pango_layout_get_pixel_size(layout, &cw, &ch);
+    g_object_unref(layout);
+    GtkAllocation alloc;
+    gtk_widget_get_allocation(instance->figlet_view, &alloc);
+    if (cw <= 0)
+        return 200;
+    gint cols = (alloc.width - 24) / cw;   // scrollbar + margin slack
+    return cols > 20 ? cols : 80;
+}
+
+void render_figlet(ExampleInstance *instance);
+
+/* Wrap width tracks the window: re-render on resize, debounced so a
+ * drag resizes the widget once, not per pixel. */
+gboolean on_render_timer(gpointer data)
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    instance->render_timer = 0;
+    render_figlet(instance);
+    return G_SOURCE_REMOVE;
+}
+
+void on_figlet_size_allocate(GtkWidget *, GdkRectangle *, gpointer data)
+{
+    auto *instance = static_cast<ExampleInstance *>(data);
+    if (instance->render_timer)
+        g_source_remove(instance->render_timer);
+    instance->render_timer =
+        g_timeout_add(150, on_render_timer, instance);
+}
+
 const gchar *entry_text_or_default(ExampleInstance *instance)
 {
     const gchar *text = gtk_entry_get_text(GTK_ENTRY(instance->entry));
@@ -498,12 +539,20 @@ const gchar *entry_text_or_default(ExampleInstance *instance)
 void render_figlet(ExampleInstance *instance)
 {
     const gchar *font = font_name(instance);
-    const gchar *args[4];
+    gchar cols_buf[12];
+    g_snprintf(cols_buf, sizeof cols_buf, "%d", figlet_cols(instance));
+    const gchar *args[9];
     gint n = 0;
+    args[n++] = "-w";
+    args[n++] = cols_buf;
     if (font && *font) {
         args[n++] = "-f";
         args[n++] = font;
     }
+    if (instance->mirror_mode)
+        args[n++] = "-r";
+    if (instance->flip_mode)
+        args[n++] = "-F";
     args[n++] = entry_text_or_default(instance);
     args[n] = nullptr;
     run_figlet(instance, args, entry_text_or_default(instance));
@@ -529,18 +578,20 @@ void on_fig_info(GtkButton *, gpointer data)             // figinfo <font>
     run_figlet(instance, args, "");
 }
 
-void on_fig_mirror(GtkButton *, gpointer data)           // fig -r <text>
+/* Mirror and Flip are toggles — they compose with the chosen font rather
+ * than resetting it (and vice versa). */
+void on_fig_mirror(GtkToggleButton *b, gpointer data)    // fig -r toggle
 {
     auto *instance = static_cast<ExampleInstance *>(data);
-    const gchar *args[] = {"-r", entry_text_or_default(instance), nullptr};
-    run_figlet(instance, args, entry_text_or_default(instance));
+    instance->mirror_mode = gtk_toggle_button_get_active(b);
+    render_figlet(instance);
 }
 
-void on_fig_flip(GtkButton *, gpointer data)             // fig -F <text>
+void on_fig_flip(GtkToggleButton *b, gpointer data)      // fig -F toggle
 {
     auto *instance = static_cast<ExampleInstance *>(data);
-    const gchar *args[] = {"-F", entry_text_or_default(instance), nullptr};
-    run_figlet(instance, args, entry_text_or_default(instance));
+    instance->flip_mode = gtk_toggle_button_get_active(b);
+    render_figlet(instance);
 }
 
 void on_fig_render(GtkButton *, gpointer data)           // fig [font] <text>
@@ -598,8 +649,16 @@ std::string dispatch(ExampleInstance *instance, const std::string &cmd)
         on_fig_info(nullptr, instance);
         return "info requested";
     }
-    if (word == "mirror") { on_fig_mirror(nullptr, instance); return "mirrored"; }
-    if (word == "flip")   { on_fig_flip(nullptr, instance);  return "flipped"; }
+    if (word == "mirror") {
+        instance->mirror_mode = rest != "off";
+        render_figlet(instance);
+        return instance->mirror_mode ? "mirror on" : "mirror off";
+    }
+    if (word == "flip") {
+        instance->flip_mode = rest != "off";
+        render_figlet(instance);
+        return instance->flip_mode ? "flip on" : "flip off";
+    }
     return "unknown command: " + cmd;
 }
 
@@ -654,7 +713,8 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
 {
     auto *instance = new ExampleInstance {host, window, nullptr, nullptr,
                                           nullptr, nullptr, private_mode,
-                                          nullptr, nullptr, nullptr};
+                                          nullptr, nullptr, nullptr,
+                                          FALSE, FALSE, 0};
 
     /* The pane sits on top, always: a vertical paned owns the split so the
      * divider can be dragged but never removed. */
@@ -692,6 +752,8 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     gtk_text_view_set_editable(GTK_TEXT_VIEW(instance->figlet_view), FALSE);
     gtk_text_view_set_monospace(GTK_TEXT_VIEW(instance->figlet_view), TRUE);
     gtk_container_add(GTK_CONTAINER(scroll), instance->figlet_view);
+    g_signal_connect(instance->figlet_view, "size-allocate",
+                     G_CALLBACK(on_figlet_size_allocate), instance);
     gtk_box_pack_start(GTK_BOX(body), scroll, TRUE, TRUE, 0);
     g_signal_connect(instance->entry, "changed",
                      G_CALLBACK(on_entry_changed), instance);
@@ -700,10 +762,9 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
      * exports as `fig`, `figfont`, `figfonts` and `figinfo`. */
     GtkWidget *figactions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *render = gtk_button_new_with_label("Render");
-    GtkWidget *fonts  = gtk_button_new_with_label("Fonts");
     GtkWidget *info   = gtk_button_new_with_label("Font info");
-    GtkWidget *mirror = gtk_button_new_with_label("Mirror");
-    GtkWidget *flip   = gtk_button_new_with_label("Flip");
+    GtkWidget *mirror = gtk_toggle_button_new_with_label("Mirror");
+    GtkWidget *flip   = gtk_toggle_button_new_with_label("Flip");
     instance->font_entry = gtk_combo_box_text_new_with_entry();
     gtk_entry_set_placeholder_text(GTK_ENTRY(gtk_bin_get_child(
         GTK_BIN(instance->font_entry))), "font");
@@ -713,16 +774,15 @@ GtkWidget *create_window(const Terminal9NativeHostV1 *host, GtkWidget *window,
     gtk_box_pack_start(GTK_BOX(figactions), render, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(figactions), instance->font_entry,
                        FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(figactions), fonts, FALSE, FALSE, 0);
+
     gtk_box_pack_start(GTK_BOX(figactions), info, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(figactions), mirror, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(figactions), flip, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(body), figactions, FALSE, FALSE, 0);
     g_signal_connect(render, "clicked", G_CALLBACK(on_fig_render), instance);
-    g_signal_connect(fonts, "clicked", G_CALLBACK(on_fig_fonts), instance);
     g_signal_connect(info, "clicked", G_CALLBACK(on_fig_info), instance);
-    g_signal_connect(mirror, "clicked", G_CALLBACK(on_fig_mirror), instance);
-    g_signal_connect(flip, "clicked", G_CALLBACK(on_fig_flip), instance);
+    g_signal_connect(mirror, "toggled", G_CALLBACK(on_fig_mirror), instance);
+    g_signal_connect(flip, "toggled", G_CALLBACK(on_fig_flip), instance);
     render_figlet(instance);
     load_fonts(instance);
 
@@ -779,6 +839,8 @@ void destroy_window(GtkWidget *, gpointer data)
         g_unlink(instance->socket_path);
         g_free(instance->socket_path);
     }
+    if (instance->render_timer)
+        g_source_remove(instance->render_timer);
     delete instance;
 }
 
