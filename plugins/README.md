@@ -22,17 +22,25 @@ terminal9_hello() {
 }
 ```
 
-The bundled `example.bash` defines `terminal9_hello`. After installing a plugin,
-open a new Terminal9 pane and run `terminal9_hello`.
+The bundled `example.bash` ships dormant — it is staged at
+`/usr/share/terminal9/example/`, not installed. To try it:
+`plugin /usr/share/terminal9/example/example.bash`, then type `example`
+in the pane to load it (see "loaded vs sourced" below), then
+`terminal9_hello` or `fig`.
 
-From a Terminal9 Bash pane, install and load a plugin in one command:
+From a Terminal9 Bash pane, install a plugin in one command:
 
 ```sh
 plugin /path/to/my-plugin.bash
 ```
 
 This copies the file into the user plugin directory and sources it in the
-current pane; the copy loads automatically in later panes. When the file
+current pane; the copy is sourced automatically in later panes. Sourcing
+only *defines* a plugin's commands — by convention (see `ABI.md`) the
+plugin loads when its own name is typed bare in the pane (`example`,
+`9eval`, `9lab`): that registers its `9help` sections and flips its
+loaded flag, and other commands refuse with "Run `<name>` first" until
+then. When the file
 matches a loader shipped by a plugin package (registered in
 `/usr/share/terminal9/plugin-packages`), `plugin` also installs that apt
 package automatically so `apt upgrade` keeps the plugin current — a failed
@@ -92,7 +100,8 @@ titlebar, window controls, and host menus. The example module demonstrates
 full-window takeover. Build it with
 `make native-example-plugin`, then launch with
 `TERMINAL9_NATIVE_PLUGIN_DIR` pointing at the directory containing the `.so`
-and `TERMINAL9_WINDOW_PLUGIN=example.native`.
+and `TERMINAL9_WINDOW_PLUGIN=example.native` — or, installed, run the
+loader's own `9pyfiglet` after loading the plugin with `example`.
 
 Terminal9 skips all of its own shortcuts on takeover windows: the window's
 environment carries `TERMINAL9_WINDOW_PLUGIN`, and the host key handler

@@ -19,7 +19,8 @@
 // appends a 9help section) lives in example.bash / example.9help.
 //
 // Build: make native-example-plugin
-// Run:   plugin /usr/share/terminal9/example/example.bash, then 9pyfiglet
+// Run:   plugin /usr/share/terminal9/example/example.bash, then
+//        `example` to load it in the pane, then `9pyfiglet`
 //        (or bare: TERMINAL9_WINDOW_PLUGIN=example.native
 //         TERMINAL9_NATIVE_PLUGIN_DIR=plugins terminal9)
 //
