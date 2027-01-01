@@ -194,7 +194,7 @@ or process-count quota. It shares the host kernel. Do not type host credentials
 into the sandbox shell or paste files or secrets you intend to keep outside it.
 
 ```text
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+© 
-|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
+  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
+© |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
 ```

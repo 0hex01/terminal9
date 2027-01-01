@@ -10,7 +10,7 @@ Report conduct issues privately to Michael McClure
 <0hex01@primarymail.org>.
 
 ```text
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+© 
-|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
+  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
+© |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
 ```

@@ -441,7 +441,7 @@ See [Kodachi setup](VM.md#kodachi-xfce).
   sanctioned way to refuse an unexpected host.
 
 ```text
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+© 
-|M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
+  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
+© |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+
 ```
