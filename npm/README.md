@@ -343,8 +343,6 @@ network paths in disposable namespaces.
 
 MIT — Copyright (c) 2026 Michael McClure (0hex01). See LICENSE.
 
-```text
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
+  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
 © |M|I|C|H|A|E|L| |M|c|C|L|U|R|E|
-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
-```
+  +-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+
