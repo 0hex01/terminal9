@@ -1,3 +1,9 @@
+## 3.9.41
+
+- 9gui: escape the pane cgroup via D-Bus StartTransientUnit instead of
+  exec'ing systemd-run, which is not visible inside the pane's mount
+  namespace; runs the command anyway (in-pane) if the scope fails.
+
 ## 3.9.40
 
 - 9gui: set XDG_RUNTIME_DIR/DBUS_SESSION_BUS_ADDRESS when the pane

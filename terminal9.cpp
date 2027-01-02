@@ -45,7 +45,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.40";
+static const char *TERMINAL9_VERSION = "3.9.41";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -4176,26 +4176,64 @@ static int t9gui_main(int argc, char **argv)
         if (g_file_test(bus + 10, G_FILE_TEST_EXISTS))
             g_setenv("DBUS_SESSION_BUS_ADDRESS", bus, TRUE);
     }
+    // systemd-run may not exist in this pane's mount namespace, so we
+    // ask the user manager over D-Bus directly: fork the command first,
+    // then register its PID as a transient scope (the same thing
+    // systemd-run --user --scope does).
     g_autofree gchar *unit =
-        g_strdup_printf("t9gui-%ld-%ld", (long)time(nullptr),
+        g_strdup_printf("t9gui-%ld-%ld.scope", (long)time(nullptr),
                         (long)getpid());
-    g_autofree gchar **run = g_new0(gchar *, argc + 7);
-    gint i = 0;
-    run[i++] = (gchar *)"systemd-run";
-    run[i++] = (gchar *)"--user";
-    run[i++] = (gchar *)"--scope";
-    run[i++] = (gchar *)"--quiet";
-    run[i++] = (gchar *)"--collect";
-    run[i++] = (gchar *)"--unit";
-    run[i++] = unit;
-    run[i++] = (gchar *)"--";
-    for (gint a = 1; a < argc; a++)
-        run[i++] = argv[a];
-    execv("/usr/bin/systemd-run", run);
-    execvp(run[0], run);
-    g_printerr("9gui: cannot find systemd-run "
-               "(need systemd installed).\n");
-    return 1;
+    pid_t pid = fork();
+    if (pid == 0) {
+        execvp(argv[1], &argv[1]);
+        _exit(127);
+    }
+    if (pid < 0) {
+        g_printerr("9gui: fork failed: %s\n", g_strerror(errno));
+        return 1;
+    }
+    g_autoptr(GError) err = nullptr;
+    g_autoptr(GDBusConnection) bus =
+        g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &err);
+    bool scoped = false;
+    if (!bus) {
+        g_printerr("9gui: no session bus (%s)\n", err->message);
+        g_clear_error(&err);
+    } else {
+        GVariantBuilder pids, props, aux;
+        g_variant_builder_init(&pids, G_VARIANT_TYPE("au"));
+        g_variant_builder_add(&pids, "u", (guint32)pid);
+        g_variant_builder_init(&props, G_VARIANT_TYPE("a(sv)"));
+        g_variant_builder_add(&props, "(sv)", "PIDs",
+                              g_variant_builder_end(&pids));
+        g_variant_builder_add(&props, "(sv)", "Description",
+                              g_variant_new_take_string(
+                                  g_strdup_printf("9gui: %s", argv[1])));
+        g_variant_builder_init(&aux, G_VARIANT_TYPE("a(sa(sv))"));
+        g_autoptr(GVariant) res = g_dbus_connection_call_sync(
+            bus, "org.freedesktop.systemd1",
+            "/org/freedesktop/systemd1",
+            "org.freedesktop.systemd1.Manager",
+            "StartTransientUnit",
+            g_variant_new("(ss@a(sv)@a(sa(sv)))",
+                          unit, "fail",
+                          g_variant_builder_end(&props),
+                          g_variant_builder_end(&aux)),
+            nullptr, G_DBUS_CALL_FLAGS_NONE, 10000, nullptr, &err);
+        scoped = res != nullptr;
+        if (!scoped) {
+            g_printerr("9gui: systemd refused the scope (%s)\n",
+                       err ? err->message : "unknown error");
+            g_clear_error(&err);
+        }
+    }
+    if (!scoped)
+        g_printerr("9gui: %s stays inside this pane's cgroup — inbound "
+                   "connections may be blocked.\n", argv[1]);
+    int status = 0;
+    while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+        ;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 }
 
 // ---------------------------------------------------------------- 9cmd
