@@ -1,3 +1,9 @@
+## 3.9.40
+
+- 9gui: set XDG_RUNTIME_DIR/DBUS_SESSION_BUS_ADDRESS when the pane
+  lacks them so `systemd-run --user` can reach the user manager; try
+  /usr/bin/systemd-run before falling back to PATH.
+
 ![banner](.github/banner.svg)
 
 ## 3.9.39

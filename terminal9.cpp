@@ -45,7 +45,7 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.39";
+static const char *TERMINAL9_VERSION = "3.9.40";
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -4161,6 +4161,21 @@ static int t9gui_main(int argc, char **argv)
                    "the file server\n");
         return 2;
     }
+    // Restore the session-bus env a pane may be missing, so
+    // systemd-run --user can reach the user manager.
+    if (!g_getenv("XDG_RUNTIME_DIR")) {
+        g_autofree gchar *xrd =
+            g_strdup_printf("/run/user/%u", (guint)getuid());
+        if (g_file_test(xrd, G_FILE_TEST_IS_DIR))
+            g_setenv("XDG_RUNTIME_DIR", xrd, TRUE);
+    }
+    if (!g_getenv("DBUS_SESSION_BUS_ADDRESS") &&
+        g_getenv("XDG_RUNTIME_DIR")) {
+        g_autofree gchar *bus = g_strdup_printf(
+            "unix:path=%s/bus", g_getenv("XDG_RUNTIME_DIR"));
+        if (g_file_test(bus + 10, G_FILE_TEST_EXISTS))
+            g_setenv("DBUS_SESSION_BUS_ADDRESS", bus, TRUE);
+    }
     g_autofree gchar *unit =
         g_strdup_printf("t9gui-%ld-%ld", (long)time(nullptr),
                         (long)getpid());
@@ -4176,8 +4191,10 @@ static int t9gui_main(int argc, char **argv)
     run[i++] = (gchar *)"--";
     for (gint a = 1; a < argc; a++)
         run[i++] = argv[a];
+    execv("/usr/bin/systemd-run", run);
     execvp(run[0], run);
-    g_printerr("9gui: failed to launch systemd-run.\n");
+    g_printerr("9gui: cannot find systemd-run "
+               "(need systemd installed).\n");
     return 1;
 }
 
