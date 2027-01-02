@@ -9,3 +9,4 @@ ssh-terminal9.bash	terminal9-ssh-plugin
 clientweb-*-terminal9.bash	terminal9-clientweb-plugin
 9eval.bash	terminal9-9eval-plugin
 9container.bash	terminal9-9container-plugin
+9assist.bash	terminal9-9assist-plugin

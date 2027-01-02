@@ -1,3 +1,8 @@
+## 3.9.42
+
+- plugin-packages: map 9assist.bash to terminal9-9assist-plugin so
+  `plugin install 9assist` routes through apt.
+
 ## 3.9.41
 
 - 9gui: escape the pane cgroup via D-Bus StartTransientUnit instead of
