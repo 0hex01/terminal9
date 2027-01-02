@@ -45,7 +45,10 @@
 #include "plugins/terminal9-native-plugin.h"
 #include "terminal9-settings.h"
 
-static const char *TERMINAL9_VERSION = "3.9.42";
+static const char *TERMINAL9_VERSION = "3.9.43";
+// Set by `terminal9 -e ...`: the new window's shell runs this command
+// first, then drops to an interactive bash.
+static std::string t9_run_command;
 static const char *FONT_NAME = "Monospace 10";
 static const gint SCROLLBACK_LINES = 10000;
 
@@ -1361,7 +1364,7 @@ static GtkWidget *spawn_term(int mode, const char *endpoint, const char *workspa
         g_strfreev(envv);
         return term;
     }
-    const char *argv[8] = {"/usr/bin/python3", "-I", launcher};
+    const char *argv[12] = {"/usr/bin/python3", "-I", launcher};
     int n = 3;
     if (mode == PANE_SANDBOX)
         argv[n++] = "--sandbox";
@@ -1377,6 +1380,10 @@ static GtkWidget *spawn_term(int mode, const char *endpoint, const char *workspa
     if (startup) {
         argv[n++] = "--rcfile";
         argv[n++] = startup;
+    }
+    if (!t9_run_command.empty()) {
+        argv[n++] = "-c";
+        argv[n++] = t9_run_command.c_str();
     }
     argv[n] = nullptr;
     gui_log("spawn_term argv: %s %s %s %s", argv[0], argv[1], argv[2],
@@ -4590,6 +4597,21 @@ int main(int argc, char **argv)
         clientweb_url = g_strdup(g_getenv("TERMINAL9_CLIENTWEB_URL"));
         clientweb_private =
             g_strcmp0(g_getenv("TERMINAL9_CLIENTWEB_PRIVATE"), "1") == 0;
+    }
+    // `terminal9 -e <cmd...>` opens a window that runs the command, then
+    // drops to a normal shell. The pane launcher exec's the shell path
+    // with our extra args, so this lands as `bash --rcfile rc -c ...`.
+    if (argc >= 3 && !strcmp(argv[1], "-e")) {
+        g_autoptr(GString) cmd = g_string_new(nullptr);
+        for (int i = 2; i < argc; i++) {
+            if (i > 2) g_string_append_c(cmd, ' ');
+            g_autofree gchar *q = g_shell_quote(argv[i]);
+            g_string_append(cmd, q);
+        }
+        g_string_append(cmd, "; exec bash");
+        t9_run_command = cmd->str;
+        argc = 1;
+        argv[1] = nullptr;
     }
     bool ram_instance = argc == 2 && !strcmp(argv[1], "--ram-instance");
     // sudo verification before the terminal loads: every window launch

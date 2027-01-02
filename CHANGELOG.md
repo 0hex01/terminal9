@@ -1,3 +1,8 @@
+## 3.9.43
+
+- `terminal9 -e <cmd...>` opens a window running the command, then drops
+  to an interactive shell (used by 9assist's TOOL: open).
+
 ## 3.9.42
 
 - plugin-packages: map 9assist.bash to terminal9-9assist-plugin so
